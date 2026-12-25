@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+healthcare-api/src/generated/
+*.log
+.DS_Store
+Thumbs.db
+.eslintcache
