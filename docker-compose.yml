@@ -16,7 +16,7 @@ services:
       - ./infra/mysql/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
       # The app account exists only after the first setup has finished.
-      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uhealtheasy_app -p$$MYSQL_APP_PASSWORD -e 'SELECT 1' healtheasy"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uhealtheasy_app -p$$MYSQL_APP_PASSWORD -e 'SELECT 1'"]
       interval: 5s
       timeout: 5s
       retries: 30

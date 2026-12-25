@@ -47,10 +47,11 @@ Each app has its own dependencies, tests and deployment. No app imports another 
 
 ## 4. Login and sessions
 
-- Sessions are random tokens in secure, HTTP-only cookies. The database stores only a hash, with Redis as a cache.
+- The browser sends its login only to the website it is on. The Next.js server passes it to the API with a key that only the websites and the API know (A-020).
+- Sessions are random tokens in secure, HTTP-only cookies. The database stores only a hash and is asked on every request (A-021).
 - Staff and customers use separate tables, cookies and login routes.
-- Changes made with cookies are protected against cross-site requests.
-- Admin sessions are shorter and ask for 2FA again before sensitive actions.
+- Changes made with cookies need a CSRF token tied to the session, and are refused when they come from another website.
+- Admin sessions are shorter and ask for 2FA again before sensitive actions (A-022).
 
 ## 5. Background work
 

@@ -1,6 +1,6 @@
 # Healtheasy: Decision Log
 
-Current phase: Phase 1 (Foundation). Phase 0 was approved on 2026-12-25.
+Current phase: Phase 2 (Database, login, roles and audit). Phase 0 and the Phase 1 design were approved on 2026-12-25.
 
 The official copy of this file is in `C:\Projects\healtheasy`. The copy in OneDrive is the Phase 0 snapshot.
 
@@ -104,6 +104,20 @@ Approved when the owner asked for Phase 1 to start.
 | A-018 | Worker | The background worker starts in Phase 3 with its first real job. | Avoids an empty process with nothing to test. |
 | A-019 | API | Every route must declare who can call it. Protected routes are refused until login exists. | A forgotten permission becomes an error, not an open door. |
 
+## Technical defaults chosen in Phase 2
+
+| ID | Area | Decision | Reason |
+|---|---|---|---|
+| A-020 | Login | The browser talks only to its own website. The Next.js server passes the login on to the API and brings cookies back. | The session token is never readable by page scripts, and the API needs no public login cookie of its own. |
+| A-021 | Sessions | Sessions, roles and business status are read from MySQL on every request, without a Redis cache. | Disabling an employee or suspending a business applies at once. The planned load does not need a cache. |
+| A-022 | Sessions | Staff: 30 minutes idle, 12 hours at most. Customers: 14 days idle, 30 days at most. A sensitive change asks for a 2FA code if the last one is older than 10 minutes. | Shorter for accounts that can do more harm. |
+| A-023 | Login | After five wrong passwords or codes the account waits 1, then 5, then 15 minutes. Unknown emails are treated the same way. | Slows guessing without revealing who has an account. |
+| A-024 | Database | The API's rights are set table by table after each migration. `audit_logs`, `consents` and `organisation_reviews` can only be added to and read. | Requirement SEC-4, criterion 3. |
+| A-025 | Messages, files | Until the provider accounts exist, emails, SMS and business documents are saved in `healthcare-api/.local`. The API refuses to start in production with these test adapters. | Phase 5 connects SES and MSG91. Private S3 storage comes with hosting. |
+| A-026 | Browser safety | Every page allows only scripts marked for that one response. Pages are therefore rendered per request, while their data can still be cached. | Blocks injected scripts. The effect on storefront speed is measured in Phase 4. |
+| A-027 | Privacy | Completing a deletion request replaces the person's details with an empty record. An owner of a live business must close it first. | Later tax records need something to point to. The adviser must confirm the retention rules (R-003). |
+| A-028 | Roles | Changing an employee's role is limited to the Superadmin, like permissions and modules. An Admin chooses Manager or Staff only when inviting. | Protected rules 1 and 3. |
+
 ## Open questions
 
 ### Details needed from the owner (no default possible)
@@ -113,7 +127,7 @@ Approved when the owner asked for Phase 1 to start.
 | Q-002a | Status of GST, FSSAI and AYUSH-related licences: held, applied for or not yet? | Before launch (launch blocker) |
 | Q-005a | Target launch month. | Before the schedule is dated |
 | Q-006a | Is there an existing payment provider account? | Phase 5; apply early |
-| Q-009a | Dispatch state, accounting software, and whether e-invoicing applies (confirm with accountant). | Phase 2 database design |
+| Q-009a | Dispatch state, accounting software, and whether e-invoicing applies (confirm with accountant). | Phase 3 tax tables, Phase 5 invoices |
 | Q-010a | Refund amount above which approval is required. | Phase 5 |
 
 ## Risks and blockers

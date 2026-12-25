@@ -1,9 +1,9 @@
 import "@fontsource-variable/manrope";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { themeScript } from "@/lib/theme";
 import "@/styles/globals.css";
-import { Sidebar } from "@/components/sidebar";
 
 export const metadata: Metadata = {
   title: { default: "Healtheasy Admin", template: "%s | Healtheasy Admin" },
@@ -11,22 +11,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en-IN" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Browsers hide the number from page scripts, so React would report a difference. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-surface focus:px-4 focus:py-3">
           Skip to content
         </a>
-        <div className="lg:grid lg:grid-cols-[16rem_1fr]">
-          <Sidebar />
-          <main id="main" className="min-w-0 px-4 py-8 sm:px-8">
-            {children}
-          </main>
-        </div>
+        {children}
       </body>
     </html>
   );

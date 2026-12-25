@@ -1,3 +1,4 @@
+import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
@@ -8,7 +9,13 @@ export function SiteHeader() {
         <Link href="/" className="py-2 text-xl font-extrabold tracking-tight">
           Health<span className="text-accent-text">easy</span>
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <Link href="/account" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 font-semibold hover:bg-raised">
+            <UserRound aria-hidden className="size-5" />
+            Account
+          </Link>
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

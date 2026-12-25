@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/http/app.js";
 import { createLogger } from "../../src/lib/logger.js";
+import { offlineServices } from "./support.js";
 
 const up = async () => {};
 const down = async () => {
@@ -17,11 +18,7 @@ function setup({ database = up, redis = up } = {}) {
       done();
     },
   });
-  const app = createApp({
-    logger: createLogger("info", stream),
-    allowedOrigins: ["http://localhost:3000"],
-    health: { database, redis },
-  });
+  const app = createApp(offlineServices({ logger: createLogger("info", stream), health: { database, redis } }));
   return { app, logs };
 }
 
@@ -56,15 +53,35 @@ describe("errors", () => {
 
   it("rejects invalid JSON and oversized bodies", async () => {
     const { app } = setup();
-    const invalid = await request(app).post("/v1/nothing").type("json").send("{oops").expect(400);
+    const invalid = await request(app).post("/v1/admin/auth/login").type("json").send("{oops").expect(400);
     expect(invalid.body.error.code).toBe("MALFORMED_REQUEST");
     const large = JSON.stringify({ text: "x".repeat(150_000) });
-    const tooLarge = await request(app).post("/v1/nothing").type("json").send(large).expect(413);
+    const tooLarge = await request(app).post("/v1/admin/auth/login").type("json").send(large).expect(413);
     expect(tooLarge.body.error.code).toBe("PAYLOAD_TOO_LARGE");
   });
 });
 
 describe("browser and log safety", () => {
+  it("refuses changes sent from another website, even without a login", async () => {
+    const { app } = setup();
+    for (const origin of ["https://evil.example", "http://localhost:3000"]) {
+      const response = await request(app).post("/v1/admin/auth/login").set("Origin", origin).send({}).expect(403);
+      expect(response.body.error.code).toBe("FORBIDDEN");
+    }
+    await request(app).post("/v1/admin/auth/login").set("Origin", "http://localhost:3001").send({}).expect(400);
+  });
+
+  it("limits attempts from one address and ignores an address claimed without the internal key", async () => {
+    const { app } = setup();
+    const statuses = [];
+    for (let i = 0; i < 31; i += 1) {
+      const response = await request(app).post("/v1/admin/auth/login").set("X-Client-IP", `10.0.0.${i}`).send({});
+      statuses.push(response.status);
+    }
+    expect(statuses.slice(0, 30)).toEqual(Array(30).fill(400));
+    expect(statuses[30]).toBe(429);
+  });
+
   it("allows only known origins", async () => {
     const { app } = setup();
     const known = await request(app).get("/v1/health/live").set("Origin", "http://localhost:3000");

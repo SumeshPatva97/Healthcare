@@ -12,3 +12,4 @@ healthcare-api/src/generated/
 .DS_Store
 Thumbs.db
 .eslintcache
+healthcare-api/.local/

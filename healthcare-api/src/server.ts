@@ -1,19 +1,37 @@
+import { join } from "node:path";
 import { loadEnv } from "./config/env.js";
 import { createApp } from "./http/app.js";
+import { createKeys } from "./lib/crypto.js";
 import { createDatabase, createRedis } from "./lib/dependencies.js";
+import { createLocalDocumentStore } from "./lib/document-store.js";
 import { createLogger } from "./lib/logger.js";
+import { createLocalMessenger } from "./lib/messenger.js";
+import { createRedisRateLimiter } from "./lib/rate-limit.js";
+import { createBackground } from "./lib/services.js";
 
 const env = loadEnv(process.env);
 const logger = createLogger(env.LOG_LEVEL);
-const database = createDatabase(env.DATABASE_URL);
+const db = createDatabase(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL, logger);
+const background = createBackground(logger);
 
 const app = createApp({
+  db,
   logger,
-  allowedOrigins: [env.STOREFRONT_ORIGIN, env.ADMIN_ORIGIN],
+  keys: createKeys({ signingKey: env.SIGNING_KEY, encryptionKey: env.DATA_ENCRYPTION_KEY }),
+  messenger: createLocalMessenger(join(env.LOCAL_DATA_DIR, "messages")),
+  documents: createLocalDocumentStore(join(env.LOCAL_DATA_DIR, "documents")),
+  rateLimiter: createRedisRateLimiter(redis),
+  background: background.run,
   health: {
-    database: async () => void (await database.$queryRaw`SELECT 1`),
+    database: async () => void (await db.$queryRaw`SELECT 1`),
     redis: async () => void (await redis.ping()),
+  },
+  config: {
+    storefrontOrigin: env.STOREFRONT_ORIGIN,
+    adminOrigin: env.ADMIN_ORIGIN,
+    internalApiKey: env.INTERNAL_API_KEY,
+    production: env.NODE_ENV === "production",
   },
 });
 
@@ -32,8 +50,9 @@ function shutdown(signal: string) {
   logger.info({ signal }, "Stopping");
   setTimeout(() => process.exit(1), 10_000).unref();
   server.close(async () => {
+    await background.settle();
     redis.disconnect();
-    await database.$disconnect();
+    await db.$disconnect();
     process.exit(0);
   });
 }

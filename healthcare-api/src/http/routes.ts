@@ -1,27 +1,82 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
-import { Router, type Request, type Response } from "express";
-import type { ZodType } from "zod";
+import express, { Router, type Request, type Response } from "express";
+import type { ZodObject, ZodType } from "zod";
 import { AppError } from "../lib/errors.js";
+import type { Permission } from "../modules/access/catalogue.js";
+import type { StaffPrincipal } from "../modules/access/staff-principal.js";
+import type { RequestMeta } from "../modules/audit/audit.js";
+import type { CustomerPrincipal } from "../modules/customers/principal.js";
 import { z } from "./openapi.js";
 
 type Area = "health" | "store" | "admin" | "webhooks";
-type Action = "create" | "read" | "update" | "delete" | "export" | "approve" | "assign";
 
 /** Who may call a route. There is no default, so forgetting it is a compile error. */
 export type Access =
   | { kind: "public" }
-  | { kind: "customer" }
-  | { kind: "staff"; permission: `${string}:${Action}` }
+  /** `pending` also admits someone who has given a password but not yet a 2FA code. */
+  | { kind: "customer"; pending?: true }
+  /** `recentTwoFactor` asks for a fresh 2FA code before a sensitive action. */
+  | { kind: "staff"; permission: Permission; recentTwoFactor?: true }
+  /** An employee's own login and account. Allowed only under /v1/admin/auth/. */
+  | { kind: "staff-self"; pending?: true }
   | { kind: "signature" };
 
-export type RouteDefinition = {
+export type RateLimit = { limit: number; windowSeconds: number };
+
+type PrincipalFor<A extends Access> = A extends { kind: "staff" | "staff-self" }
+  ? { staff: StaffPrincipal }
+  : A extends { kind: "customer" }
+    ? { customer: CustomerPrincipal }
+    : object;
+
+type Input<S> = S extends ZodType ? z.output<S> : undefined;
+
+export type RouteContext = { req: Request; res: Response; meta: RequestMeta };
+
+type RouteBase = {
   method: "get" | "post" | "put" | "patch" | "delete";
   path: `/v1/${Area}/${string}`;
   summary: string;
-  access: Access;
-  responses: Record<number, { description: string; schema: ZodType }>;
-  handler: (req: Request, res: Response) => Promise<void> | void;
+  rateLimit?: RateLimit;
+  /** Accepts a file as the raw request body, up to this size. */
+  rawBodyLimit?: string;
+  /** `schema` also filters the response, so a field that is not declared never leaves the API. */
+  responses: Record<number, { description: string; schema?: ZodType }>;
 };
+
+export type RouteDefinition = RouteBase & {
+  access: Access;
+  params?: ZodObject;
+  query?: ZodObject;
+  body?: ZodType;
+  handler: (context: never) => unknown;
+};
+
+type RouteInput<A extends Access, P, Q, B> = RouteBase & {
+  access: A;
+  params?: P;
+  query?: Q;
+  body?: B;
+  handler: (context: RouteContext & PrincipalFor<A> & { params: Input<P>; query: Input<Q>; body: Input<B> }) => unknown;
+};
+
+/** Connects the types of the declared access and schemas to the handler. */
+export function defineRoute<
+  const A extends Access,
+  P extends ZodObject | undefined = undefined,
+  Q extends ZodObject | undefined = undefined,
+  B extends ZodType | undefined = undefined,
+>(route: RouteInput<A, P, Q, B>): RouteDefinition {
+  return route as unknown as RouteDefinition;
+}
+
+/** Lets a handler choose a status other than the first one declared. */
+export class Reply {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {}
+}
 
 export const errorSchema = z
   .object({
@@ -36,23 +91,44 @@ export const errorSchema = z
 
 const PUBLIC_ADMIN_ROUTES = new Set([
   "/v1/admin/auth/login",
-  "/v1/admin/auth/two-factor",
   "/v1/admin/auth/accept-invite",
+  "/v1/admin/auth/forgot-password",
+  "/v1/admin/auth/reset-password",
 ]);
 
-export function assertSafeAccess({ method, path, access }: RouteDefinition): void {
+export function assertSafeAccess({ method, path, access }: Pick<RouteDefinition, "method" | "path" | "access">): void {
   const name = `${method.toUpperCase()} ${path}`;
-  if (path.startsWith("/v1/admin/") && access.kind !== "staff" && !PUBLIC_ADMIN_ROUTES.has(path)) {
+  const ownAccount = access.kind === "staff-self" && path.startsWith("/v1/admin/auth/");
+  if (path.startsWith("/v1/admin/") && access.kind !== "staff" && !ownAccount && !PUBLIC_ADMIN_ROUTES.has(path)) {
     throw new Error(`${name} is an admin route and must declare a staff permission`);
+  }
+  if (!path.startsWith("/v1/admin/") && (access.kind === "staff" || access.kind === "staff-self")) {
+    throw new Error(`${name} uses staff access outside /v1/admin/`);
   }
   if (path.startsWith("/v1/webhooks/") && access.kind !== "signature") {
     throw new Error(`${name} is a webhook and must verify a signature`);
   }
 }
 
-export function buildRouter(routes: RouteDefinition[]): Router {
+export type Guard = {
+  meta(req: Request): RequestMeta;
+  /** Applies rate limits, login, CSRF and permission checks, or throws. */
+  authorise(req: Request, route: RouteDefinition, meta: RequestMeta): Promise<object>;
+};
+
+/** Used when no guard is given: only public routes work. */
+const closedGuard: Guard = {
+  meta: (req) => ({ requestId: String(req.id), ip: null, userAgent: null }),
+  async authorise(_req, { access }) {
+    if (access.kind !== "public") throw new AppError("UNAUTHENTICATED", "Please log in.");
+    return {};
+  },
+};
+
+export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuard): Router {
   const router = Router();
   const seen = new Set<string>();
+  const json = express.json({ limit: "100kb" });
 
   for (const route of routes) {
     assertSafeAccess(route);
@@ -60,12 +136,36 @@ export function buildRouter(routes: RouteDefinition[]): Router {
     if (seen.has(name)) throw new Error(`Route registered twice: ${name}`);
     seen.add(name);
 
-    const expressPath = route.path.replace(/\{(\w+)\}/g, ":$1");
-    router[route.method](expressPath, async (req, res) => {
-      // Login arrives in Phase 2. Until then every protected route is refused.
-      if (route.access.kind !== "public") throw new AppError("UNAUTHENTICATED", "Please log in.");
-      await route.handler(req, res);
-    });
+    const readBody = route.rawBodyLimit ? express.raw({ type: () => true, limit: route.rawBodyLimit }) : json;
+    const defaultStatus = Number(Object.keys(route.responses)[0]);
+
+    router[route.method](
+      route.path.replace(/\{(\w+)\}/g, ":$1"),
+      // Access is decided before the body is read.
+      async (req, res, next) => {
+        const meta = guard.meta(req);
+        res.locals.context = { req, res, meta, ...(await guard.authorise(req, route, meta)) };
+        next();
+      },
+      readBody,
+      async (req, res) => {
+        const context = {
+          ...res.locals.context,
+          params: route.params?.parse(req.params),
+          query: route.query?.parse(req.query),
+          body: route.body?.parse(req.body ?? {}),
+        };
+        const result = await route.handler(context as never);
+        const { status, body } = result instanceof Reply ? result : { status: defaultStatus, body: result };
+        if (body instanceof Buffer) return void res.status(status).end(body);
+        const schema = route.responses[status]?.schema;
+        if (!schema) return void res.status(status).end();
+        const output = schema.safeParse(body);
+        // Not a ZodError, which would be reported as the caller's mistake.
+        if (!output.success) throw new Error(`Response of ${name} does not match its schema: ${output.error.message}`);
+        res.status(status).json(output.data);
+      },
+    );
   }
   return router;
 }
@@ -74,22 +174,33 @@ export function buildOpenApiDocument(routes: RouteDefinition[]) {
   const registry = new OpenAPIRegistry();
   registry.register("Error", errorSchema);
 
-  for (const route of routes) {
+  for (const { method, path, summary, params, query, body, rawBodyLimit, responses } of routes) {
     registry.registerPath({
-      method: route.method,
-      path: route.path,
-      summary: route.summary,
-      responses: Object.fromEntries(
-        Object.entries(route.responses).map(([status, { description, schema }]) => [
-          status,
-          { description, content: { "application/json": { schema } } },
-        ]),
-      ),
+      method,
+      path,
+      summary,
+      request: {
+        ...(params && { params }),
+        ...(query && { query }),
+        ...(body && { body: { required: true, content: { "application/json": { schema: body } } } }),
+        ...(rawBodyLimit && {
+          body: { required: true, content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } } },
+        }),
+      },
+      responses: {
+        ...Object.fromEntries(
+          Object.entries(responses).map(([status, { description, schema }]) => [
+            status,
+            { description, ...(schema && { content: { "application/json": { schema } } }) },
+          ]),
+        ),
+        default: { description: "Any failure", content: { "application/json": { schema: errorSchema } } },
+      },
     });
   }
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Healtheasy API", version: "0.1.0" },
+    info: { title: "Healtheasy API", version: "0.2.0" },
   });
 }

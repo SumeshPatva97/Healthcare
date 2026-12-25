@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-25. Current phase: **1, Foundation**.
+Updated 2026-12-25. Current phase: **2, Database, login, roles and audit**, ready for owner review.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -23,24 +23,33 @@ Nothing is production verified yet.
 | P1-11 | Admin shell with live system status | Tested | Component tests, live run |
 | P1-12 | Automated checks on GitHub | Implemented | Runs on every push to https://github.com/SumeshPatva97/Healthcare (public) |
 
-Remaining in Phase 1: owner review of the design, and a passing run for P1-12.
+The owner approved the design on 2026-12-25. Remaining in Phase 1: a passing run for P1-12.
 
-## Next: Phase 2
+## Phase 2: Database, login, roles and audit
 
-| ID | Task | Depends on | Status |
+| ID | Task | Status | Evidence |
 |---|---|---|---|
-| P2-01 | Staff, role, permission, session and audit tables, with table-level grants | - | Not started |
-| P2-02 | Audit writer that saves with the change itself | P2-01 | Not started |
-| P2-03 | Staff login, sessions, lockout and rate limits | P2-01, P2-02 | Not started |
-| P2-04 | 2FA setup, login step, recovery codes and reset | P2-03 | Not started |
-| P2-05 | Permission engine with scope, and the all-routes permission test | P2-03 | Not started |
-| P2-06 | Admin screens: login, 2FA, employees, permission matrix | P2-04, P2-05 | Not started |
-| P2-07 | Customer registration, login, verification and reset | P2-01, P2-02 | Not started |
-| P2-08 | Business applications, documents and approval | P2-05, P2-07 | Not started |
-| P2-09 | Consent records and customer data requests | P2-07 | Not started |
-| P2-10 | CSRF protection and content security policy | P2-03 | Not started |
+| P2-01 | Staff, role, permission, session and audit tables, with table-level grants | Tested | Migration applied to an empty database on every integration run; grant tests |
+| P2-02 | Audit writer that saves with the change itself | Tested | Integration tests, including a failed audit write |
+| P2-03 | Staff login, sessions, lockout and rate limits | Tested | Integration tests, browser journey |
+| P2-04 | 2FA setup, login step, recovery codes and reset | Tested | RFC 6238 values, integration tests, browser journey |
+| P2-05 | Permission engine with scope, and the all-routes permission test | Tested | Every admin route against every role, with and without modules |
+| P2-06 | Admin screens: login, 2FA, employees, permission matrix | Tested | Component tests, browser journey on the production build |
+| P2-07 | Customer registration, login, verification and reset | Tested; email and SMS Mocked | Integration tests, browser journey |
+| P2-08 | Business applications, documents and approval | Tested; file storage Mocked | Integration tests, browser journey across both websites |
+| P2-09 | Consent records and customer data requests | Tested | Integration tests, browser journey |
+| P2-10 | CSRF protection and content security policy | Tested | Integration tests; no blocked scripts in the browser journeys |
 
-P2-06 and P2-07 can run in parallel once their dependencies are done.
+Mocked parts save messages and documents in `healthcare-api/.local` until the providers are connected (A-025).
+
+Known gaps, to be closed in later phases:
+
+| Gap | Planned for |
+|---|---|
+| The terms and privacy policy that customers accept have no page or final text yet. The saved version is `draft-1`. | Phase 3 CMS, with the adviser |
+| A customer cannot change their email address, and an owner cannot delete a document or cancel an invitation. | Phase 4 account pages |
+| Staff answer a request for a copy of someone's data by hand. | Phase 7 exports |
+| Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
 
 ## Later phases
 
@@ -52,7 +61,7 @@ Phases 3 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their 
 |---|---|
 | Licence status (GST, FSSAI, AYUSH-related) | Launch |
 | Target launch month | Dated schedule |
-| Dispatch state, accounting software, e-invoicing | Tax and invoice tables |
+| Dispatch state, accounting software, e-invoicing | Tax tables in Phase 3, invoices in Phase 5 |
 | Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Phase 5; apply early |
 | Legal and compliance adviser | Review during Phase 3 |
 | Final logo and product photos | Launch |

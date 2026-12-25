@@ -35,6 +35,7 @@ The exact contract for finished endpoints is [api/openapi.json](api/openapi.json
 | 400 | `VALIDATION_FAILED`, `MALFORMED_REQUEST` | The request is not valid |
 | 401 | `UNAUTHENTICATED` | Login or 2FA is needed |
 | 403 | `FORBIDDEN` | Logged in without permission |
+| 403 | `REAUTHENTICATION_REQUIRED` | A new 2FA code is needed. Send it to `/v1/admin/auth/two-factor`, then repeat the request. |
 | 404 | `NOT_FOUND` | Missing, or outside the person's scope |
 | 409 | `CONFLICT` | Duplicate, out of stock, or changed by someone else |
 | 413 | `PAYLOAD_TOO_LARGE` | The request is too big |
@@ -61,11 +62,15 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 | GET, POST, PATCH, DELETE | `/v1/store/account/addresses` | Customer |
 | POST, GET | `/v1/store/business-applications` | Customer |
 | POST | `/v1/store/privacy-requests` | Customer |
-| POST | `/v1/admin/auth/login`, `/two-factor`, `/logout`, `/accept-invite` | Public or staff |
-| GET, POST, PATCH | `/v1/admin/employees` | `employees` |
-| POST | `/v1/admin/employees/{id}/reset-two-factor` | Superadmin |
-| GET, PUT | `/v1/admin/roles/{id}/permissions` | `roles` |
-| GET, POST | `/v1/admin/organisations`, `/{id}/approve`, `/{id}/reject`, `/{id}/suspend` | `organisations` |
+| POST | `/v1/admin/auth/login`, `/two-factor`, `/two-factor/setup`, `/two-factor/confirm`, `/logout`, `/forgot-password`, `/reset-password`, `/accept-invite` | Public or staff |
+| GET | `/v1/admin/auth/session` | Staff |
+| GET, POST, PATCH | `/v1/admin/employees`, `/{id}`, `/{id}/resend-invite`, `/{id}/disable`, `/{id}/enable` | `employees` |
+| PUT | `/v1/admin/employees/{id}/role`, `/{id}/modules` | Superadmin, recent 2FA |
+| POST | `/v1/admin/employees/{id}/reset-two-factor` | Superadmin, recent 2FA |
+| GET, PUT | `/v1/admin/roles`, `/roles/{id}/permissions`, `/roles/{id}/two-factor-policy` | `roles`; changes need the Superadmin and recent 2FA |
+| GET, POST | `/v1/admin/organisations`, `/{id}/approve`, `/{id}/reject`, `/{id}/suspend`, `/{id}/request-information`, `/{id}/assign` | `organisations` |
+| POST, GET | `/v1/admin/organisations/{id}/documents/{documentId}/link`, `/content` | `organisations`; the link lasts one minute |
+| GET, PATCH | `/v1/admin/privacy-requests` | `customers` delete |
 
 ## 4. Phase 3
 

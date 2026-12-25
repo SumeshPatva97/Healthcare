@@ -20,3 +20,507 @@ model Setting {
 
   @@map("settings")
 }
+
+// ---------------------------------------------------------------------------
+// Staff access
+// ---------------------------------------------------------------------------
+
+enum StaffStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum AccessScope {
+  ALL
+  TEAM
+  OWN
+}
+
+model StaffUser {
+  id           BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId     String      @unique @default(uuid()) @map("public_id") @db.Char(36)
+  email        String      @unique @db.VarChar(254)
+  name         String      @db.VarChar(120)
+  phone        String?     @db.VarChar(16)
+  passwordHash String?     @map("password_hash") @db.VarChar(255)
+  status       StaffStatus @default(INVITED)
+  roleId       BigInt      @map("role_id") @db.UnsignedBigInt
+  managerId    BigInt?     @map("manager_id") @db.UnsignedBigInt
+  lastLoginAt  DateTime?   @map("last_login_at") @db.DateTime(3)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  role          Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  manager       StaffUser?           @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports       StaffUser[]          @relation("Reports")
+  modules       StaffModuleAccess[]
+  sessions      StaffSession[]
+  totp          StaffTotp?
+  recoveryCodes StaffRecoveryCode[]
+  tokens        StaffToken[]
+  organisations Organisation[]
+  reviews       OrganisationReview[]
+  dataRequests  DataRequest[]
+
+  @@index([status])
+  @@map("staff_users")
+}
+
+model Role {
+  id                BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  key               String      @unique @db.VarChar(40)
+  name              String      @db.VarChar(80)
+  scope             AccessScope
+  /// When true, permissions apply only to modules assigned to the employee.
+  needsModules      Boolean     @map("needs_modules")
+  requiresTwoFactor Boolean     @map("requires_two_factor")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  staff       StaffUser[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+/// Filled by migrations from src/modules/access/catalogue.ts.
+model Permission {
+  id     BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  key    String @unique @db.VarChar(80)
+  module String @db.VarChar(40)
+  action String @db.VarChar(20)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       BigInt @map("role_id") @db.UnsignedBigInt
+  permissionId BigInt @map("permission_id") @db.UnsignedBigInt
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model StaffModuleAccess {
+  staffId BigInt @map("staff_id") @db.UnsignedBigInt
+  module  String @db.VarChar(40)
+
+  staff StaffUser @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, module])
+  @@map("staff_module_access")
+}
+
+// The staff and customer login tables below have identical columns, so one tested
+// implementation (src/modules/identity) serves both while the data stays separate.
+
+model StaffSession {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  ownerId     BigInt    @map("owner_id") @db.UnsignedBigInt
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  twoFactorAt DateTime? @map("two_factor_at") @db.DateTime(3)
+  ip          String?   @db.VarChar(45)
+  userAgent   String?   @map("user_agent") @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, revokedAt])
+  @@map("staff_sessions")
+}
+
+model StaffTotp {
+  ownerId         BigInt    @id @map("owner_id") @db.UnsignedBigInt
+  secretEncrypted String    @map("secret_encrypted") @db.VarChar(255)
+  confirmedAt     DateTime? @map("confirmed_at") @db.DateTime(3)
+  /// The time step of the last accepted code. A code cannot be used twice.
+  lastUsedStep    Int       @default(0) @map("last_used_step") @db.UnsignedInt
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("staff_totp")
+}
+
+model StaffRecoveryCode {
+  id       BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId  BigInt    @map("owner_id") @db.UnsignedBigInt
+  codeHash String    @map("code_hash") @db.Char(64)
+  usedAt   DateTime? @map("used_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, codeHash])
+  @@map("staff_recovery_codes")
+}
+
+/// Invitation and password reset links.
+model StaffToken {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId   BigInt    @map("owner_id") @db.UnsignedBigInt
+  purpose   String    @db.VarChar(30)
+  tokenHash String    @map("token_hash") @db.Char(64)
+  target    String?   @db.VarChar(254)
+  attempts  Int       @default(0) @db.UnsignedInt
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([ownerId, purpose])
+  @@map("staff_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Customers
+// ---------------------------------------------------------------------------
+
+enum CustomerStatus {
+  ACTIVE
+  DISABLED
+  ANONYMISED
+}
+
+model Customer {
+  id              BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String         @unique @default(uuid()) @map("public_id") @db.Char(36)
+  email           String         @unique @db.VarChar(254)
+  name            String         @db.VarChar(120)
+  phone           String?        @db.VarChar(16)
+  /// Equal to `phone` once verified, otherwise empty. Only verified numbers must be unique.
+  verifiedPhone   String?        @unique @map("verified_phone") @db.VarChar(16)
+  passwordHash    String?        @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime?      @map("email_verified_at") @db.DateTime(3)
+  status          CustomerStatus @default(ACTIVE)
+  lastLoginAt     DateTime?      @map("last_login_at") @db.DateTime(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  addresses     CustomerAddress[]
+  sessions      CustomerSession[]
+  totp          CustomerTotp?
+  recoveryCodes CustomerRecoveryCode[]
+  tokens        VerificationToken[]
+  memberships   OrganisationMember[]
+  consents      Consent[]
+  dataRequests  DataRequest[]
+
+  @@index([phone])
+  @@map("customers")
+}
+
+model CustomerAddress {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  customerId BigInt   @map("customer_id") @db.UnsignedBigInt
+  name       String   @db.VarChar(120)
+  phone      String   @db.VarChar(16)
+  line1      String   @db.VarChar(200)
+  line2      String?  @db.VarChar(200)
+  city       String   @db.VarChar(100)
+  /// Two-digit GST state code, which decides the place of supply.
+  stateCode  String   @map("state_code") @db.Char(2)
+  pincode    String   @db.Char(6)
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_addresses")
+}
+
+model CustomerSession {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  ownerId     BigInt    @map("owner_id") @db.UnsignedBigInt
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  twoFactorAt DateTime? @map("two_factor_at") @db.DateTime(3)
+  ip          String?   @db.VarChar(45)
+  userAgent   String?   @map("user_agent") @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, revokedAt])
+  @@map("customer_sessions")
+}
+
+model CustomerTotp {
+  ownerId         BigInt    @id @map("owner_id") @db.UnsignedBigInt
+  secretEncrypted String    @map("secret_encrypted") @db.VarChar(255)
+  confirmedAt     DateTime? @map("confirmed_at") @db.DateTime(3)
+  lastUsedStep    Int       @default(0) @map("last_used_step") @db.UnsignedInt
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_totp")
+}
+
+model CustomerRecoveryCode {
+  id       BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId  BigInt    @map("owner_id") @db.UnsignedBigInt
+  codeHash String    @map("code_hash") @db.Char(64)
+  usedAt   DateTime? @map("used_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, codeHash])
+  @@map("customer_recovery_codes")
+}
+
+/// Email verification, password reset and phone codes.
+model VerificationToken {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId   BigInt    @map("owner_id") @db.UnsignedBigInt
+  purpose   String    @db.VarChar(30)
+  tokenHash String    @map("token_hash") @db.Char(64)
+  target    String?   @db.VarChar(254)
+  attempts  Int       @default(0) @db.UnsignedInt
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([ownerId, purpose])
+  @@map("verification_tokens")
+}
+
+/// Failed logins and codes. Kept for unknown emails too, so a block does not reveal who has an account.
+model LoginThrottle {
+  keyHash      String    @id @map("key_hash") @db.Char(64)
+  failures     Int       @db.UnsignedInt
+  blockedUntil DateTime? @map("blocked_until") @db.DateTime(3)
+  updatedAt    DateTime  @map("updated_at") @db.DateTime(3)
+
+  @@index([updatedAt])
+  @@map("login_throttles")
+}
+
+// ---------------------------------------------------------------------------
+// Businesses
+// ---------------------------------------------------------------------------
+
+enum OrganisationStatus {
+  SUBMITTED
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum BusinessType {
+  RETAILER
+  PHARMACY
+  DISTRIBUTOR
+  CLINIC_OR_HOSPITAL
+  GYM_OR_FITNESS
+  ONLINE_SELLER
+  OTHER
+}
+
+enum MemberRole {
+  OWNER
+  BUYER
+}
+
+enum MemberStatus {
+  INVITED
+  ACTIVE
+}
+
+enum DocumentKind {
+  GST_CERTIFICATE
+  BUSINESS_REGISTRATION
+  TRADE_LICENCE
+  OTHER
+}
+
+model Organisation {
+  id              BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String             @unique @default(uuid()) @map("public_id") @db.Char(36)
+  legalName       String             @map("legal_name") @db.VarChar(200)
+  gstin           String             @db.Char(15)
+  /// Set on approval. The unique index stops two approved businesses sharing a GSTIN.
+  approvedGstin   String?            @unique @map("approved_gstin") @db.Char(15)
+  businessType    BusinessType       @map("business_type")
+  contactName     String             @map("contact_name") @db.VarChar(120)
+  contactPhone    String             @map("contact_phone") @db.VarChar(16)
+  status          OrganisationStatus @default(SUBMITTED)
+  assignedStaffId BigInt?            @map("assigned_staff_id") @db.UnsignedBigInt
+  submittedAt     DateTime           @default(now()) @map("submitted_at") @db.DateTime(3)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  assignedStaff StaffUser?             @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  members       OrganisationMember[]
+  documents     OrganisationDocument[]
+  reviews       OrganisationReview[]
+
+  @@index([status, submittedAt])
+  @@index([assignedStaffId, status])
+  @@index([gstin])
+  @@map("organisations")
+}
+
+model OrganisationMember {
+  id             BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  organisationId BigInt       @map("organisation_id") @db.UnsignedBigInt
+  customerId     BigInt       @map("customer_id") @db.UnsignedBigInt
+  role           MemberRole
+  status         MemberStatus
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, customerId])
+  @@index([customerId, status])
+  @@map("organisation_members")
+}
+
+model OrganisationDocument {
+  id             BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  organisationId BigInt       @map("organisation_id") @db.UnsignedBigInt
+  kind           DocumentKind
+  fileName       String       @map("file_name") @db.VarChar(150)
+  mimeType       String       @map("mime_type") @db.VarChar(50)
+  sizeBytes      Int          @map("size_bytes") @db.UnsignedInt
+  sha256         String       @db.Char(64)
+  storageKey     String       @unique @map("storage_key") @db.VarChar(100)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@map("organisation_documents")
+}
+
+model OrganisationReview {
+  id             BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  organisationId BigInt             @map("organisation_id") @db.UnsignedBigInt
+  staffId        BigInt             @map("staff_id") @db.UnsignedBigInt
+  status         OrganisationStatus
+  /// Shown to the applicant.
+  note           String?            @db.VarChar(1000)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  staff        StaffUser    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, createdAt])
+  @@map("organisation_reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Privacy
+// ---------------------------------------------------------------------------
+
+enum ConsentPurpose {
+  TERMS
+  PRIVACY_POLICY
+  MARKETING_EMAIL
+  MARKETING_SMS
+}
+
+enum DataRequestType {
+  ACCESS
+  CORRECTION
+  DELETION
+}
+
+enum DataRequestStatus {
+  OPEN
+  COMPLETED
+  REJECTED
+}
+
+/// Append-only. The latest row for a purpose is the current choice.
+model Consent {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  customerId BigInt         @map("customer_id") @db.UnsignedBigInt
+  purpose    ConsentPurpose
+  granted    Boolean
+  /// Version of the text the person agreed to.
+  version    String         @db.VarChar(20)
+  source     String         @db.VarChar(40)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, purpose, id])
+  @@map("consents")
+}
+
+model DataRequest {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String            @unique @default(uuid()) @map("public_id") @db.Char(36)
+  customerId  BigInt            @map("customer_id") @db.UnsignedBigInt
+  type        DataRequestType
+  details     String?           @db.VarChar(1000)
+  status      DataRequestStatus @default(OPEN)
+  /// What was done, shown to the customer.
+  resolution  String?           @db.VarChar(1000)
+  handledById BigInt?           @map("handled_by_id") @db.UnsignedBigInt
+  dueAt       DateTime          @map("due_at") @db.DateTime(3)
+  resolvedAt  DateTime?         @map("resolved_at") @db.DateTime(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer  Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  handledBy StaffUser? @relation(fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@index([customerId])
+  @@map("data_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
+
+enum ActorType {
+  STAFF
+  CUSTOMER
+  ANONYMOUS
+  SYSTEM
+}
+
+/// Append-only. The API's database account can add and read rows, never change or delete them.
+/// There are no foreign keys, so nothing else can block or cascade into this table.
+model AuditLog {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  actorType  ActorType @map("actor_type")
+  actorId    String?   @map("actor_id") @db.Char(36)
+  action     String    @db.VarChar(80)
+  entityType String    @map("entity_type") @db.VarChar(40)
+  entityId   String?   @map("entity_id") @db.VarChar(40)
+  changes    Json?
+  requestId  String?   @map("request_id") @db.VarChar(40)
+  ip         String?   @db.VarChar(45)
+  userAgent  String?   @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([entityType, entityId, id])
+  @@index([actorType, actorId, id])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

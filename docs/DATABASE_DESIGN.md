@@ -21,7 +21,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 
 | Module | Tables |
 |---|---|
-| Staff access | `staff_users`, `roles`, `permissions`, `role_permissions`, `staff_module_access`, `staff_sessions`, `staff_totp`, `staff_recovery_codes` |
+| Staff access | `staff_users`, `roles`, `permissions`, `role_permissions`, `staff_module_access`, `staff_sessions`, `staff_totp`, `staff_recovery_codes`, `staff_tokens` |
 | Customers | `customers`, `customer_addresses`, `customer_sessions`, `customer_totp`, `customer_recovery_codes`, `verification_tokens`, `wishlist_items` |
 | Businesses | `organisations`, `organisation_members`, `organisation_documents`, `organisation_reviews` |
 | Privacy | `consents`, `data_requests` |
@@ -38,7 +38,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 | CMS | `pages`, `page_versions`, `menus`, `menu_items`, `banners`, `articles`, `faqs`, `popups`, `redirects`, `media_assets` |
 | CRM | `forms`, `form_submissions`, `lead_sources`, `leads`, `lead_activities`, `follow_ups`, `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
-| Platform | `audit_logs`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `export_jobs` |
+| Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `export_jobs` |
 
 ## 3. Core relationships
 
@@ -87,7 +87,7 @@ An order without a customer is a guest order. An order with an organisation is a
 | `idempotency_keys` | Unique key per caller and operation. |
 | `invoices`, `credit_notes` | Unique document number. |
 | `notification_outbox` | Unique event, recipient and channel. |
-| `audit_logs`, `stock_movements` | The application account can only add and read. |
+| `audit_logs`, `consents`, `organisation_reviews`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
 
 ## 5. Main indexes
 

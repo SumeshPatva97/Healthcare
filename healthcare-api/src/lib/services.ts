@@ -1,0 +1,44 @@
+import type { Logger } from "pino";
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import type { Keys } from "./crypto.js";
+import type { HealthCheck } from "./dependencies.js";
+import type { DocumentStore } from "./document-store.js";
+import type { Messenger } from "./messenger.js";
+import type { RateLimiter } from "./rate-limit.js";
+
+export type Database = PrismaClient;
+export type Transaction = Prisma.TransactionClient;
+
+export type Services = {
+  db: Database;
+  logger: Logger;
+  keys: Keys;
+  messenger: Messenger;
+  documents: DocumentStore;
+  rateLimiter: RateLimiter;
+  health: { database: HealthCheck; redis: HealthCheck };
+  config: {
+    storefrontOrigin: string;
+    adminOrigin: string;
+    internalApiKey: string;
+    production: boolean;
+  };
+  /** Runs work after the response, so its duration reveals nothing. Failures are logged. */
+  background(task: () => Promise<void>): void;
+};
+
+export function createBackground(logger: Logger) {
+  const running = new Set<Promise<void>>();
+  return {
+    run(task: () => Promise<void>) {
+      const work = task()
+        .catch((error: unknown) => logger.error({ err: error }, "Background work failed"))
+        .finally(() => running.delete(work));
+      running.add(work);
+    },
+    /** Waits for everything in progress, for shutdown and tests. */
+    async settle() {
+      while (running.size) await Promise.all(running);
+    },
+  };
+}

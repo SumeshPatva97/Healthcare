@@ -1,28 +1,54 @@
-import { LayoutDashboard } from "lucide-react";
+import { Building2, LayoutDashboard, LogOut, ShieldCheck, UserLock, Users } from "lucide-react";
 import Link from "next/link";
+import { logOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { roles, type RoleKey } from "@/lib/labels";
 
-/** Modules are added here as they are built, so the menu never leads nowhere. */
-const items = [{ href: "/", label: "Overview", icon: LayoutDashboard }];
+/** Modules are added here as they are built. A link is hidden when the API would refuse it. */
+const items = [
+  { href: "/", label: "Overview", icon: LayoutDashboard, permission: null },
+  { href: "/organisations", label: "Business accounts", icon: Building2, permission: "organisations:read" },
+  { href: "/employees", label: "Employees", icon: Users, permission: "employees:read" },
+  { href: "/roles", label: "Permissions", icon: ShieldCheck, permission: "roles:read" },
+  { href: "/privacy-requests", label: "Data requests", icon: UserLock, permission: "customers:delete" },
+];
 
-export function Sidebar() {
+type SidebarProps = { name: string; role: RoleKey; permissions: string[] };
+const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-semibold hover:bg-raised";
+
+export function Sidebar({ name, role, permissions }: SidebarProps) {
+  const visible = items.filter(({ permission }) => !permission || permissions.includes(permission));
   return (
     <aside className="p-3 lg:sticky lg:top-0 lg:h-dvh">
-      <div className="glass flex h-full items-center gap-4 rounded-2xl p-3 lg:flex-col lg:items-stretch">
-        <p className="px-2 text-lg font-extrabold tracking-tight">Healtheasy</p>
-        <nav aria-label="Main" className="flex-1">
-          <ul>
-            {items.map(({ href, label, icon: Icon }) => (
+      <div className="glass flex h-full flex-wrap items-center gap-4 rounded-2xl p-3 lg:flex-col lg:flex-nowrap lg:items-stretch">
+        <div className="flex flex-1 items-center justify-between lg:flex-none">
+          <p className="px-2 text-lg font-extrabold tracking-tight">Healtheasy</p>
+          <ThemeToggle />
+        </div>
+        <nav aria-label="Main" className="w-full overflow-x-auto lg:flex-1">
+          <ul className="flex gap-1 lg:block lg:space-y-1">
+            {visible.map(({ href, label, icon: Icon }) => (
               <li key={href}>
-                <Link href={href} className="flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-raised">
-                  <Icon aria-hidden className="size-5" />
+                <Link href={href} className={`${row} whitespace-nowrap`}>
+                  <Icon aria-hidden className="size-5 shrink-0" />
                   {label}
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
-        <ThemeToggle />
+        <div className="flex w-full items-center justify-between gap-2 lg:block lg:border-t lg:border-line lg:pt-3">
+          <Link href="/account" className="block min-w-0 rounded-xl px-3 py-1.5 hover:bg-raised">
+            <span className="block truncate font-semibold">{name}</span>
+            <span className="block text-sm text-muted">{roles[role]}</span>
+          </Link>
+          <form action={logOut}>
+            <button type="submit" className={row}>
+              <LogOut aria-hidden className="size-5" />
+              Log out
+            </button>
+          </form>
+        </div>
       </div>
     </aside>
   );
