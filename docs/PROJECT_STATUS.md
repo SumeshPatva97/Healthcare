@@ -21,9 +21,9 @@ Nothing is production verified yet.
 | P1-09 | Design tokens for both themes | Tested | 64 colour pairs meet WCAG AA targets |
 | P1-10 | Storefront shell and core components | Tested | Component tests, screenshots |
 | P1-11 | Admin shell with live system status | Tested | Component tests, live run |
-| P1-12 | Automated checks on GitHub | Pending integration | Workflow written; needs a GitHub repository to run |
+| P1-12 | Automated checks on GitHub | Implemented | Runs on every push to https://github.com/SumeshPatva97/Healthcare (public) |
 
-Remaining in Phase 1: owner review of the design, and P1-12.
+Remaining in Phase 1: owner review of the design, and a passing run for P1-12.
 
 ## Next: Phase 2
 
@@ -54,7 +54,6 @@ Phases 3 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their 
 | Target launch month | Dated schedule |
 | Dispatch state, accounting software, e-invoicing | Tax and invoice tables |
 | Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Phase 5; apply early |
-| Private GitHub repository | P1-12 and off-computer backup |
 | Legal and compliance adviser | Review during Phase 3 |
 | Final logo and product photos | Launch |
 

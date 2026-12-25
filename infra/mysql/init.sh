@@ -1,5 +1,7 @@
 #!/bin/bash
 # Runs once, when the local database is first created.
+# MySQL's start script may run this file inside its own shell, so strict mode stays in a subshell.
+(
 set -euo pipefail
 
 MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot <<SQL
@@ -14,3 +16,4 @@ GRANT ALL PRIVILEGES ON healtheasy_shadow.* TO 'healtheasy_migrator'@'%';
 CREATE USER 'healtheasy_app'@'%' IDENTIFIED BY '${MYSQL_APP_PASSWORD}';
 GRANT SELECT, INSERT, UPDATE, DELETE ON healtheasy.* TO 'healtheasy_app'@'%';
 SQL
+)

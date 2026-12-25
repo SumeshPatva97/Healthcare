@@ -31,3 +31,6 @@ jobs:
       - run: docker compose up -d --wait
       - run: npm run db:deploy && npm run test:integration
         working-directory: healthcare-api
+      - name: Show database logs
+        if: failure()
+        run: docker compose logs --tail 50
