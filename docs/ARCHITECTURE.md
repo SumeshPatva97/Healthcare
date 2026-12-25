@@ -1,0 +1,92 @@
+# Healtheasy: Architecture
+
+Status: the main choices are approved (A-001 to A-010). This document adds the detail, 2026-12-25.
+
+## 1. Overview
+
+```mermaid
+flowchart LR
+  C[Customers and businesses] --> SF[healthcare-storefront<br/>Next.js]
+  E[Employees] --> AD[healthcare-admin-panel<br/>Next.js: CMS and CRM]
+  SF --> API[healthcare-api<br/>Express]
+  AD --> API
+  API --> DB[(MySQL 8.4)]
+  API --> R[(Redis)]
+  W[Worker<br/>same codebase as the API] --> DB
+  W --> R
+  API --> PAY[Payment adapter]
+  W --> SHIP[Courier adapter]
+  W --> MSG[Email and SMS adapters]
+  API --> FILES[Public images and<br/>private documents]
+```
+
+Only the API and worker connect to the database. The two Next.js apps use the API for everything.
+
+## 2. Folder structure
+
+```text
+healtheasy/
+  healthcare-storefront/
+  healthcare-admin-panel/
+  healthcare-api/          API and worker
+  docs/
+```
+
+Each app has its own dependencies, tests and deployment. No app imports another app's code. The API publishes an OpenAPI file, and each frontend generates its own typed client from it.
+
+## 3. API design
+
+| Topic | Approach |
+|---|---|
+| Routes | `/v1/store/*` for the storefront, `/v1/admin/*` for the admin panel, `/v1/webhooks/*` for providers |
+| Layers | Route, validation, permission check, service, database |
+| Modules | As listed in the [database design](DATABASE_DESIGN.md). A module uses another only through its service. |
+| Errors | One format with a stable code, a readable message, field errors and a request ID |
+| Lists | Pagination, filters and sorting, with a maximum page size |
+| Repeat protection | Checkout, payment and refund requests need an idempotency key |
+
+## 4. Login and sessions
+
+- Sessions are random tokens in secure, HTTP-only cookies. The database stores only a hash, with Redis as a cache.
+- Staff and customers use separate tables, cookies and login routes.
+- Changes made with cookies are protected against cross-site requests.
+- Admin sessions are shorter and ask for 2FA again before sensitive actions.
+
+## 5. Background work
+
+An event such as "order paid" is saved to an outbox in the same transaction as the change itself. The worker then sends messages and updates other systems. A crash between the two steps cannot lose the event.
+
+The worker is introduced in Phase 3 (A-018). It also releases expired reservations, publishes scheduled content, sends reminders, checks near-expiry stock, verifies stock totals and checks for missed payment confirmations.
+
+If Redis is unavailable, checkout and stock remain correct because MySQL holds the true state. Pages may be slower and background work waits.
+
+## 6. External services
+
+| Need | First adapter | If it fails |
+|---|---|---|
+| Payment | Razorpay | Order stays pending. The worker checks with the provider later. |
+| Courier | Shiprocket | Staff book manually and enter tracking. |
+| Email | Amazon SES | Retried, then shown to staff. |
+| SMS | MSG91 | Retried. Cash on delivery is unavailable while OTPs cannot be sent. |
+| Public images | Cloudinary | Placeholder image shown. |
+| Private documents | Private S3 storage | Upload can be retried. |
+
+Every adapter has a test version for development. The live environment refuses to start with a test adapter switched on.
+
+## 7. Storefront performance
+
+Public pages are rendered on the server and cached. Publishing content or changing a product refreshes the affected pages. Retail pages can be cached publicly. Wholesale prices, carts and account pages are never placed in a shared cache.
+
+## 8. Environments
+
+| Environment | Purpose |
+|---|---|
+| Local | Development with Docker, sample data and test adapters |
+| Staging | Production-like testing with provider test accounts |
+| Production | AWS Mumbai, managed MySQL with daily backups and point-in-time recovery |
+
+Secrets stay in a secret manager and never in Git. A cost estimate comes before any paid service is opened.
+
+## 9. Monitoring
+
+Structured logs carry a request ID across all apps. Alerts cover failed payments, failed jobs, stock differences, error rates, slow requests and failed backups.
