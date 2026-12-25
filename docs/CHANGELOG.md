@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+- Products with variants, nutrition facts, documents and images. A product goes on sale only after it has everything its classification needs and an approver accepts it.
+- Excel and CSV import that shows every mistake before anything is saved.
+- Price lists with quantity prices, discounts, coupons, and GST rates with start dates.
+- Stock by batch with expiry, reservations, near-expiry and low-stock warnings, blocking and recalls. Movements cannot be edited.
+- Website pages, policies and articles with drafts, preview, versions and scheduled publishing. Menus, banners, popups, questions, redirects and a media library.
+- The store website shows published pages, menus and popups, and handles newsletter links.
+- A separate worker process runs scheduled jobs. `node scripts/dev.mjs` starts it too.
+- Consent records now name the published version of the policy that was accepted.
+- After pulling, run `node scripts/setup-local.mjs`, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
 ## 0.2.0 (2026-12-25)
 
 - Staff login with 2FA, recovery codes, invitations, password reset and session limits.

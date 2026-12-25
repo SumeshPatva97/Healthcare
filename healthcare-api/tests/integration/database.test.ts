@@ -23,7 +23,7 @@ describe("database rights", () => {
     await expect(db.$queryRawUnsafe("SELECT * FROM _prisma_migrations")).rejects.toThrow(/denied/i);
   });
 
-  it.each(["audit_logs", "consents", "organisation_reviews"])("lets the API add and read %s, but never change or delete it", async (table) => {
+  it.each(["audit_logs", "consents", "organisation_reviews", "product_approvals", "recalls", "stock_movements", "page_versions"])("lets the API add and read %s, but never change or delete it", async (table) => {
     await db.$queryRawUnsafe(`SELECT id FROM ${table} LIMIT 1`);
     await expect(db.$executeRawUnsafe(`UPDATE ${table} SET created_at = NOW()`)).rejects.toThrow(/denied/i);
     await expect(db.$executeRawUnsafe(`DELETE FROM ${table}`)).rejects.toThrow(/denied/i);

@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-25. Current phase: **2, Database, login, roles and audit**, ready for owner review.
+Updated 2026-12-25. Current phase: **3, Catalogue, stock, pricing and CMS**, ready for owner review.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -42,18 +42,37 @@ The owner approved the design on 2026-12-25. Remaining in Phase 1: a passing run
 
 Mocked parts save messages and documents in `healthcare-api/.local` until the providers are connected (A-025).
 
+The owner approved Phase 2 on 2026-12-25.
+
+## Phase 3: Catalogue, stock, pricing and CMS
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P3-01 | Tables, limits and rights for catalogue, pricing, stock and content | Tested | Migration applied to an empty database on every integration run |
+| P3-02 | Products, variants, classification rules and the publish gate | Tested | Integration tests, browser journey |
+| P3-03 | Excel and CSV import with a check before saving | Tested | Integration tests; the browser check covers the template and the file check |
+| P3-04 | Price lists, quantity prices, discounts, coupons and GST rates | Tested | Integration tests, browser journey |
+| P3-05 | Batches, movements, reservations, blocking and recalls | Tested | Integration tests, including 50 buyers for 10 units; browser journey |
+| P3-06 | Pages with drafts, preview, versions and scheduled publishing | Tested | Integration tests, browser journey |
+| P3-07 | Menus, banners, popups, questions, redirects and newsletter sign-up | Tested; email Mocked | Integration tests, browser journey |
+| P3-08 | Media library and product images | Tested; Cloudinary Mocked | Integration tests, browser journey |
+| P3-09 | Worker for scheduled pages, expired reservations and stock checks | Tested | Integration tests; the worker published a scheduled article in the browser journey |
+| P3-10 | Published pages, menus and popups on the store website | Tested | Component tests, browser journey, phone width |
+
 Known gaps, to be closed in later phases:
 
 | Gap | Planned for |
 |---|---|
-| The terms and privacy policy that customers accept have no page or final text yet. The saved version is `draft-1`. | Phase 3 CMS, with the adviser |
+| The terms and privacy policy have pages, but no final text. Until they are published, consent is saved as version `draft-1`. | Owner and adviser, before launch |
+| Product and category pages, search and filters are not on the store website. Page sections for chosen products and categories stay empty until then. | Phase 4 |
+| A recall does not list the affected orders yet. | Phase 5 |
 | A customer cannot change their email address, and an owner cannot delete a document or cancel an invitation. | Phase 4 account pages |
 | Staff answer a request for a copy of someone's data by hand. | Phase 7 exports |
 | Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
 
 ## Later phases
 
-Phases 3 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phases 4 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 
@@ -61,9 +80,9 @@ Phases 3 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their 
 |---|---|
 | Licence status (GST, FSSAI, AYUSH-related) | Launch |
 | Target launch month | Dated schedule |
-| Dispatch state, accounting software, e-invoicing | Tax tables in Phase 3, invoices in Phase 5 |
+| Dispatch state (admin panel, Settings), accounting software, e-invoicing | Invoices in Phase 5 |
 | Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Phase 5; apply early |
-| Legal and compliance adviser | Review during Phase 3 |
+| Legal and compliance adviser: classification rules, HSN codes, policy texts | Before real products are published |
 | Final logo and product photos | Launch |
 
 Open risks are in the [decision log](DECISION_LOG.md).

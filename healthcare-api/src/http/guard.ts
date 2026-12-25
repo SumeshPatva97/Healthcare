@@ -50,6 +50,12 @@ export function createGuard(services: Services): Guard {
       }
 
       if (access.kind === "public") return {};
+      if (access.kind === "visitor") {
+        const token = readCookie(req.headers.cookie, cookieNames("customer", config.production).session);
+        const session = token && (await findSession(db, "customer", token));
+        const customer = session ? await loadCustomer(db, session) : null;
+        return { customer: customer?.stage === "complete" ? customer : null };
+      }
       if (access.kind === "signature") throw new AppError("UNAUTHENTICATED", "The signature could not be verified.");
 
       if (access.kind === "customer") {

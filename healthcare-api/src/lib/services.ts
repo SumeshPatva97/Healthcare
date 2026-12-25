@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type { Keys } from "./crypto.js";
 import type { HealthCheck } from "./dependencies.js";
 import type { DocumentStore } from "./document-store.js";
+import type { MediaStore } from "./media-store.js";
 import type { Messenger } from "./messenger.js";
 import type { RateLimiter } from "./rate-limit.js";
 
@@ -15,6 +16,7 @@ export type Services = {
   keys: Keys;
   messenger: Messenger;
   documents: DocumentStore;
+  media: MediaStore;
   rateLimiter: RateLimiter;
   health: { database: HealthCheck; redis: HealthCheck };
   config: {

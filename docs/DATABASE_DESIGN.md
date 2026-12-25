@@ -35,10 +35,10 @@ Only the owning module writes to its tables. Other modules call that module's se
 | Shipping | `shipping_rules`, `shipments`, `shipment_items`, `shipment_events` |
 | Returns | `return_requests`, `return_items`, `return_inspections` |
 | Invoicing | `invoice_series`, `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines` |
-| CMS | `pages`, `page_versions`, `menus`, `menu_items`, `banners`, `articles`, `faqs`, `popups`, `redirects`, `media_assets` |
+| CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
 | CRM | `forms`, `form_submissions`, `lead_sources`, `leads`, `lead_activities`, `follow_ups`, `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
-| Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `export_jobs` |
+| Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs`, `export_jobs` |
 
 ## 3. Core relationships
 
@@ -87,7 +87,7 @@ An order without a customer is a guest order. An order with an organisation is a
 | `idempotency_keys` | Unique key per caller and operation. |
 | `invoices`, `credit_notes` | Unique document number. |
 | `notification_outbox` | Unique event, recipient and channel. |
-| `audit_logs`, `consents`, `organisation_reviews`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
+| `audit_logs`, `consents`, `organisation_reviews`, `product_approvals`, `page_versions`, `recalls`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
 
 ## 5. Main indexes
 
@@ -120,7 +120,7 @@ External services are never called while a database transaction is open.
 2. Otherwise, use the default wholesale list for approved businesses.
 3. Otherwise, use the retail list.
 
-If a variant has no wholesale price, an approved business pays the retail price (A-014). Within the chosen list, the highest quantity break that applies is used. The retail selling price cannot exceed the lowest MRP among the batches available for sale.
+If a variant has no price in the assigned list, the default wholesale list is used, and then the retail price without its GST (A-014, A-030). Within the chosen list, the highest quantity break that applies is used. The retail selling price cannot exceed the lowest MRP among the batches available for sale.
 
 ## 8. Snapshots on orders and invoices
 

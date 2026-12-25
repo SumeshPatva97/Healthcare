@@ -57,7 +57,7 @@ Each app has its own dependencies, tests and deployment. No app imports another 
 
 An event such as "order paid" is saved to an outbox in the same transaction as the change itself. The worker then sends messages and updates other systems. A crash between the two steps cannot lose the event.
 
-The worker is introduced in Phase 3 (A-018). It also releases expired reservations, publishes scheduled content, sends reminders, checks near-expiry stock, verifies stock totals and checks for missed payment confirmations.
+The worker (`healthcare-api/src/worker.ts`) publishes scheduled pages, releases expired reservations, records near-expiry stock and compares stock totals with their movements. Each job is claimed in MySQL first, so several workers can run without doing a job twice (A-034). The outbox, reminders and checks for missed payment confirmations are added in Phase 5.
 
 If Redis is unavailable, checkout and stock remain correct because MySQL holds the true state. Pages may be slower and background work waits.
 

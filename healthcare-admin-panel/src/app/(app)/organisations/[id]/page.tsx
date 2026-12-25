@@ -6,6 +6,7 @@ import { Details, NoAccess, PageTitle, Panel, textLink } from "@/components/ui/p
 import { api, load } from "@/lib/api/server";
 import { businessStatus, formatDateTime, words } from "@/lib/labels";
 import { requireSession } from "@/lib/session";
+import { setBusinessPriceList } from "../../pricing/actions";
 import { approve, assign, reject, requestInformation, suspend } from "../actions";
 
 export const metadata: Metadata = { title: "Business account" };
@@ -20,6 +21,7 @@ export default async function OrganisationPage({ params }: PageProps<"/organisat
   const canList = can("organisations:assign") && can("employees:read");
   const team = canList ? await load(api.GET("/v1/admin/employees", { params: { query: { status: "ACTIVE", module: "organisations", pageSize: 100 } } })) : null;
   const { status } = business;
+  const lists = can("pricing:update") && status === "APPROVED" ? await load(api.GET("/v1/admin/price-lists")) : null;
   const waiting = status === "SUBMITTED" || status === "INFO_REQUESTED";
   const hiddenId = <input type="hidden" name="id" value={business.id} />;
 
@@ -94,6 +96,15 @@ export default async function OrganisationPage({ params }: PageProps<"/organisat
           <ActionForm action={assign} submitLabel="Save assignment" variant="secondary">
             {hiddenId}
             <FormSelect label="Employee" name="employeeId" defaultValue={business.assignee?.id ?? ""} options={[{ value: "", label: "Nobody" }, ...team.data.map((person) => ({ value: person.id, label: person.name }))]} />
+          </ActionForm>
+        </Panel>
+      )}
+
+      {lists && (
+        <Panel title="Prices">
+          <ActionForm action={setBusinessPriceList} submitLabel="Save price list" variant="secondary">
+            {hiddenId}
+            <FormSelect label="Price list" name="priceListId" defaultValue={business.priceListId ?? ""} options={[{ value: "", label: "Default wholesale prices" }, ...lists.data.filter(({ kind, isDefault }) => kind === "WHOLESALE" && !isDefault).map((list) => ({ value: list.id, label: list.name }))]} />
           </ActionForm>
         </Panel>
       )}

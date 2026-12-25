@@ -23,9 +23,40 @@ export const requestStatus = {
   REJECTED: { label: "Rejected", tone: "neutral" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
+export const productStatus = {
+  DRAFT: { label: "Draft", tone: "neutral" },
+  IN_REVIEW: { label: "In review", tone: "warning" },
+  PUBLISHED: { label: "On sale", tone: "success" },
+  ARCHIVED: { label: "Archived", tone: "danger" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export const batchState = {
+  YES: { label: "On sale", tone: "success" },
+  BLOCKED: { label: "Blocked", tone: "warning" },
+  RECALLED: { label: "Recalled", tone: "danger" },
+  EXPIRED: { label: "Expired", tone: "danger" },
+  SHELF_LIFE: { label: "Too close to expiry", tone: "warning" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export const pageStatus = {
+  DRAFT: { label: "Not published", tone: "neutral" },
+  SCHEDULED: { label: "Scheduled", tone: "warning" },
+  PUBLISHED: { label: "Published", tone: "success" },
+  ARCHIVED: { label: "Archived", tone: "danger" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export const formatPaise = (paise: number) => rupees.format(paise / 100);
+/** For a text box: 49950 becomes "499.50". */
+export const paiseText = (paise: number | null | undefined) => (paise == null ? "" : paise % 100 ? (paise / 100).toFixed(2) : String(paise / 100));
+/** 1800 becomes "18%". */
+export const formatRate = (basisPoints: number) => `${basisPoints / 100}%`;
+/** For a date and time box, in Indian time. */
+export const timeText = (value: string | null | undefined) => (value ? new Date(new Date(value).getTime() + 330 * 60_000).toISOString().slice(0, 16) : "");
+
 /** Turns a code such as GST_CERTIFICATE into words. */
 export function words(code: string): string {
-  const text = code.toLowerCase().replaceAll("_", " ").replace(/\bgst\b/, "GST");
+  const text = code.toLowerCase().replaceAll("_", " ").replace(/\b(gst|fssai|ayush)\b/, (name) => name.toUpperCase());
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

@@ -40,3 +40,27 @@ export const recoveryCodes = z.object({ recoveryCodes: z.array(z.string()) }).op
 export const sessionView = z
   .object({ id: publicId, device: z.string().nullable(), ip: z.string().nullable(), createdAt: dateTime, lastSeenAt: dateTime, current: z.boolean() })
   .openapi("Session");
+
+/** A calendar date without a time. */
+export const day = z.iso.date();
+export const dayInput = day.transform((value) => new Date(value));
+/** Amounts are whole paise, never decimals. */
+export const paise = z.number().int().min(1).max(1_000_000_000);
+export const optionalText = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`).transform((value) => value || null).nullable();
+export const slug = z
+  .string()
+  .trim()
+  .max(160)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use small letters, numbers and single hyphens, such as whey-protein.");
+/** A place on this website, or a secure address elsewhere. Rules out script addresses. */
+export const link = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((value) => /^\/(?![/\\])[^\s<>"\\]*$/.test(value) || /^(?:https:\/\/|mailto:|tel:)[^\s<>"\\]+$/.test(value), "Enter a page such as /about-us, or an address that starts with https://.");
+
+/**
+ * For a named schema that may be empty. With `.nullable()`, the API contract would mark the schema
+ * itself as nullable everywhere it is used.
+ */
+export const orNull = <T extends z.ZodType>(schema: T) => z.union([schema, z.null()]);

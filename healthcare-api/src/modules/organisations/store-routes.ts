@@ -1,14 +1,12 @@
-import { randomUUID } from "node:crypto";
 import { dateTime, email, idParams, phone, publicId, text } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import { BusinessType, DocumentKind, MemberRole, OrganisationStatus, type OrganisationDocument, type Prisma } from "../../generated/prisma/client.js";
-import { sha256 } from "../../lib/crypto.js";
-import { detectDocumentType } from "../../lib/document-store.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { diff, writeAudit } from "../audit/audit.js";
-import { customerActor, fieldError, isDuplicate, lockCustomer } from "../customers/helpers.js";
+import { checkDocument, storeDocument } from "../documents/upload.js";
+import { customerActor, isDuplicate, lockCustomer } from "../customers/helpers.js";
 import type { CustomerPrincipal } from "../customers/principal.js";
 import { isValidGstin } from "./gstin.js";
 
@@ -200,10 +198,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       query: z.object({ kind: z.enum(DocumentKind, "Choose what this document is."), fileName: text(150) }),
       responses: { 201: { description: "The saved document", schema: documentView } },
       async handler({ customer, params, query, meta, req }) {
-        const data: unknown = req.body;
-        if (!Buffer.isBuffer(data) || data.length === 0) throw fieldError("file", "Choose a file.");
-        const mimeType = detectDocumentType(data);
-        if (!mimeType) throw fieldError("file", "Use a PDF, JPEG or PNG file.");
+        const file = checkDocument(req.body, query.fileName);
         const { organisation } = await ownMembership(db, customer, params.id, "OWNER");
 
         const assertOpen = (status: OrganisationStatus, count: number) => {
@@ -213,8 +208,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
         assertOpen(organisation.status, organisation.documents.length);
 
         // The file is saved first, so a record never points to a missing file.
-        const storageKey = randomUUID();
-        await services.documents.put(storageKey, data);
+        const stored = await storeDocument(services, file);
         return db.$transaction(async (tx) => {
           await lockOrganisation(tx, organisation.id);
           const current = await tx.organisation.findUniqueOrThrow({ where: { id: organisation.id }, include: { documents: { select: { id: true } } } });
@@ -223,12 +217,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
             data: {
               organisationId: organisation.id,
               kind: query.kind,
-              // Keeps letters in any language, and removes anything that could act as a path or a header.
-              fileName: query.fileName.replaceAll(/[^\p{L}\p{M}\p{N} ._()-]/gu, "_"),
-              mimeType,
-              sizeBytes: data.length,
-              sha256: sha256(data),
-              storageKey,
+              ...stored,
             },
           });
           await writeAudit(tx, meta, {

@@ -68,5 +68,7 @@ describe("OpenAPI file", () => {
     const current = buildOpenApiDocument(allRoutes(offlineServices()));
     const saved = JSON.parse(readFileSync("../docs/api/openapi.json", "utf8"));
     expect(saved, "Run: npm run openapi").toEqual(JSON.parse(JSON.stringify(current)));
+    const nullable = Object.entries(current.components?.schemas ?? {}).filter(([, schema]) => Array.isArray((schema as { type?: unknown }).type));
+    expect(nullable.map(([name]) => name), "Use orNull() around a named schema instead of .nullable()").toEqual([]);
   });
 });

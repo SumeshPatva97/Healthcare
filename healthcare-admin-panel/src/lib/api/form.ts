@@ -26,6 +26,37 @@ export function textFrom(form: FormData, name: string): string {
 /** An empty box means "nothing", which the API expects as null. */
 export const optionalFrom = (form: FormData, name: string): string | null => textFrom(form, name).trim() || null;
 
+/** Amounts are typed in rupees and sent as whole paise. Anything unclear becomes NaN, which the API refuses beside the field. */
+export function toPaise(text: string): number {
+  const [, rupees, paise = ""] = /^([\d,]+)(?:\.(\d{1,2}))?$/.exec(text.trim()) ?? [];
+  return rupees ? Number(rupees.replaceAll(",", "")) * 100 + Number(paise.padEnd(2, "0")) : NaN;
+}
+export const paiseFrom = (form: FormData, name: string) => toPaise(textFrom(form, name));
+export const optionalPaiseFrom = (form: FormData, name: string) => (optionalFrom(form, name) === null ? null : paiseFrom(form, name));
+
+export function numberFrom(form: FormData, name: string): number {
+  const text = textFrom(form, name).trim();
+  return text === "" ? NaN : Number(text);
+}
+export const optionalNumberFrom = (form: FormData, name: string) => (optionalFrom(form, name) === null ? null : numberFrom(form, name));
+
+/** Times in forms are Indian time, whatever the computer is set to. */
+export function timeFrom(form: FormData, name: string): string | null {
+  const text = textFrom(form, name);
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text) ? new Date(`${text}:00+05:30`).toISOString() : null;
+}
+
+/** Rows and sections are kept by an editor in the page, which sends them as one JSON value. */
+export function jsonFrom<T>(form: FormData, name: string): T[] {
+  try {
+    const value: unknown = JSON.parse(textFrom(form, name));
+    return Array.isArray(value) ? (value as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+export const listFrom = (form: FormData, name: string) => form.getAll(name).filter((value) => typeof value === "string" && value !== "") as string[];
+
 type ApiError = { error: { code: string; message: string; fields?: { path: string; message: string }[] } };
 type ApiResult = { error?: unknown; response: Response };
 

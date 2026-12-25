@@ -64,6 +64,19 @@ export function ListFilters({ q, status, statuses, searchLabel }: SearchProps) {
   );
 }
 
+/** Search without a status filter. */
+export function SearchBox({ q, label }: { q?: string; label: string }) {
+  return (
+    <form className="flex flex-wrap items-end gap-3">
+      <label className="block w-full flex-1 basis-60">
+        <span className="mb-1.5 block font-semibold">{label}</span>
+        <input type="search" name="q" defaultValue={q} maxLength={100} className="min-h-11 w-full rounded-xl border border-control bg-surface px-3" />
+      </label>
+      <button type="submit" className="min-h-11 rounded-xl border border-control bg-surface px-5 font-semibold hover:bg-raised">Search</button>
+    </form>
+  );
+}
+
 type PagerProps = { meta: { page: number; pageSize: number; total: number }; query: Record<string, string | undefined> };
 
 export function Pager({ meta: { page, pageSize, total }, query }: PagerProps) {

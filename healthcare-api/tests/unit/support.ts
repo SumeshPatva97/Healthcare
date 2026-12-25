@@ -14,6 +14,7 @@ export function offlineServices(overrides: Partial<Services> = {}): Services {
     keys: createKeys({ signingKey: "a".repeat(64), encryptionKey: "b".repeat(64) }),
     messenger: { email: fail, sms: fail },
     documents: { put: fail, get: fail },
+    media: { put: fail, get: fail },
     rateLimiter: createMemoryRateLimiter(),
     background: () => {},
     health: { database: async () => {}, redis: async () => {} },

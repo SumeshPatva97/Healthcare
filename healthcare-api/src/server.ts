@@ -4,6 +4,7 @@ import { createApp } from "./http/app.js";
 import { createKeys } from "./lib/crypto.js";
 import { createDatabase, createRedis } from "./lib/dependencies.js";
 import { createLocalDocumentStore } from "./lib/document-store.js";
+import { createLocalMediaStore } from "./lib/media-store.js";
 import { createLogger } from "./lib/logger.js";
 import { createLocalMessenger } from "./lib/messenger.js";
 import { createRedisRateLimiter } from "./lib/rate-limit.js";
@@ -21,6 +22,7 @@ const app = createApp({
   keys: createKeys({ signingKey: env.SIGNING_KEY, encryptionKey: env.DATA_ENCRYPTION_KEY }),
   messenger: createLocalMessenger(join(env.LOCAL_DATA_DIR, "messages")),
   documents: createLocalDocumentStore(join(env.LOCAL_DATA_DIR, "documents")),
+  media: createLocalMediaStore(join(env.LOCAL_DATA_DIR, "media"), env.LOCAL_MEDIA_URL),
   rateLimiter: createRedisRateLimiter(redis),
   background: background.run,
   health: {

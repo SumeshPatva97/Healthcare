@@ -10,6 +10,8 @@ import { hashPassword } from "../../../src/lib/password.js";
 import { createMemoryRateLimiter } from "../../../src/lib/rate-limit.js";
 import { createBackground, type Services } from "../../../src/lib/services.js";
 import { currentStep, totpCode } from "../../../src/lib/totp.js";
+import { addDays, indiaDate } from "../../../src/lib/dates.js";
+import { sellUntil } from "../../../src/modules/stock/shelf-life.js";
 import type { ModuleKey, RoleKey } from "../../../src/modules/access/catalogue.js";
 import type { Realm } from "../../../src/modules/identity/realm.js";
 import { csrfToken } from "../../../src/modules/identity/sessions.js";
@@ -43,6 +45,7 @@ export function createHarness() {
     logger,
     keys,
     documents,
+    media: { put: async (key, data) => (await documents.put(key, data), `https://media.test/${key}`), get: documents.get },
     messenger: { email: async (message) => void emails.push(message), sms: async (message) => void texts.push(message) },
     rateLimiter: createMemoryRateLimiter(),
     background: background.run,
@@ -155,7 +158,60 @@ export function createHarness() {
     return { ...organisation, owner };
   }
 
+  /** Creates a product directly. By default it has everything a wellness product needs for publishing, but no stock. */
+  async function createProduct({ status = "DRAFT", mrpPaise = 100_00, retailPaise = 90_00, taxBasisPoints = 1800 }: {
+    status?: "DRAFT" | "IN_REVIEW" | "PUBLISHED";
+    mrpPaise?: number;
+    retailPaise?: number | null;
+    taxBasisPoints?: number;
+  } = {}) {
+    const mark = randomUUID().slice(0, 8);
+    const retail = await db.priceList.findUniqueOrThrow({ where: { defaultFor: "RETAIL" } });
+    const regulatoryClass = await db.regulatoryClass.findUniqueOrThrow({ where: { key: "wellness" } });
+    const brand = await db.brand.create({ data: { name: `Brand ${mark}`, slug: `brand-${mark}`, ownership: "OWNED" } });
+    const category = await db.category.create({ data: { name: `Category ${mark}`, slug: `category-${mark}` } });
+    const taxClass = await db.taxClass.create({
+      data: { name: `Tax ${mark}`, hsnCode: String(Math.floor(Math.random() * 90_000_000) + 10_000_000), rates: { create: { rateBasisPoints: taxBasisPoints, startsOn: new Date("2020-01-01") } } },
+    });
+    const product = await db.product.create({
+      data: {
+        name: `Product ${mark}`, slug: `product-${mark}`, status, description: "A test product.",
+        brandId: brand.id, brandName: brand.name, classId: regulatoryClass.id, taxClassId: taxClass.id,
+        ...(status === "PUBLISHED" && { publishedAt: new Date() }),
+        categories: { create: { categoryId: category.id } },
+        compliance: { create: { usage: "Use as directed.", warnings: "Keep away from children.", manufacturerName: "Maker", manufacturerAddress: "Pune", countryOfOrigin: "IN", containsScheduleE1: false } },
+        documents: { create: { kind: "LABEL_ARTWORK", fileName: "label.pdf", mimeType: "application/pdf", sizeBytes: 1, sha256: sha256("x"), storageKey: randomUUID() } },
+        media: { create: { asset: { create: { storageKey: randomUUID(), url: "https://media.test/x", fileName: "x.png", mimeType: "image/png", sizeBytes: 1, width: 10, height: 10, alt: "A test product" } } } },
+        variants: {
+          create: {
+            sku: `SKU-${mark}`.toUpperCase(), name: "Standard", netQuantity: "1 unit", weightGrams: 100, mrpPaise,
+            ...(retailPaise && { prices: { create: { priceListId: retail.id, minQuantity: 1, pricePaise: retailPaise } } }),
+          },
+        },
+      },
+      include: { variants: true, documents: true },
+    });
+    return { ...product, brand, category, taxClass, variant: product.variants[0]! };
+  }
+
+  /** Adds a batch with stock. Dates are given in days from today. */
+  async function createBatch(variantId: bigint, { quantity = 10, madeDaysAgo = 30, expiresInDays = 700, mrpPaise = 100_00 } = {}) {
+    const [today, warehouse, setting] = [indiaDate(), await db.warehouse.findFirstOrThrow(), { percent: 30, days: 60 }];
+    const manufacturedOn = addDays(today, -madeDaysAgo);
+    const expiresOn = addDays(today, expiresInDays);
+    const batch = await db.batch.create({
+      data: {
+        variantId, manufacturedOn, expiresOn, mrpPaise, batchNumber: randomUUID().slice(0, 12), sellUntil: sellUntil(manufacturedOn, expiresOn, setting),
+        levels: { create: { warehouseId: warehouse.id, onHand: quantity, movements: { create: { type: "RECEIPT", quantity } } } },
+      },
+      include: { levels: true },
+    });
+    return { ...batch, level: batch.levels[0]! };
+  }
+
   return {
+    createProduct,
+    createBatch,
     db,
     app,
     services,

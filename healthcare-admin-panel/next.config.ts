@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Images and product documents can be 5 MB. The API enforces the exact limit.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   headers: async () => [
     {
       source: "/:path*",

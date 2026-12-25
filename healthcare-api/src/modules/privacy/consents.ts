@@ -1,25 +1,31 @@
 import type { ConsentPurpose } from "../../generated/prisma/client.js";
 import type { Transaction } from "../../lib/services.js";
 
-/** Change these when the published text changes, so each record shows what the person agreed to. */
-export const CONSENT_VERSIONS: Record<ConsentPurpose, string> = {
-  TERMS: "draft-1",
-  PRIVACY_POLICY: "draft-1",
-  MARKETING_EMAIL: "draft-1",
-  MARKETING_SMS: "draft-1",
+/** The published page that holds the text for each kind of consent. */
+const POLICY_PAGES: Record<ConsentPurpose, string> = {
+  TERMS: "terms",
+  PRIVACY_POLICY: "privacy-policy",
+  MARKETING_EMAIL: "privacy-policy",
+  MARKETING_SMS: "privacy-policy",
 };
 
-export const CONSENT_PURPOSES = Object.keys(CONSENT_VERSIONS) as ConsentPurpose[];
+export const CONSENT_PURPOSES = Object.keys(POLICY_PAGES) as ConsentPurpose[];
 
 export type ConsentChoices = Partial<Record<ConsentPurpose, boolean>>;
 
-export const recordConsents = (tx: Transaction, customerId: bigint, source: string, choices: ConsentChoices) =>
-  tx.consent.createMany({
-    data: Object.entries(choices).map(([key, granted]) => {
-      const purpose = key as ConsentPurpose;
-      return { customerId, purpose, granted, version: CONSENT_VERSIONS[purpose], source };
-    }),
-  });
+/** Names the exact text on the website now, such as "terms-4", so each record shows what the person agreed to. */
+export async function policyVersion(tx: Transaction, purpose: ConsentPurpose): Promise<string> {
+  const slug = POLICY_PAGES[purpose];
+  const page = await tx.page.findUnique({ where: { slug }, include: { publishedVersion: { select: { number: true } } } });
+  return page?.publishedVersion ? `${slug}-${page.publishedVersion.number}` : "draft-1";
+}
+
+export async function recordConsents(tx: Transaction, customerId: bigint, source: string, choices: ConsentChoices): Promise<void> {
+  for (const [key, granted] of Object.entries(choices)) {
+    const purpose = key as ConsentPurpose;
+    await tx.consent.create({ data: { customerId, purpose, granted, version: await policyVersion(tx, purpose), source } });
+  }
+}
 
 /** The latest row for each purpose is the current choice. */
 export async function currentConsents(db: Transaction, customerId: bigint) {

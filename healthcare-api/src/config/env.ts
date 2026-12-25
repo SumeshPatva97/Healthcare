@@ -23,11 +23,14 @@ const schema = z
     INTERNAL_API_KEY: key,
     MESSAGE_ADAPTER: z.enum(["local"]).default("local"),
     DOCUMENT_ADAPTER: z.enum(["local"]).default("local"),
+    MEDIA_ADAPTER: z.enum(["local"]).default("local"),
+    /** Address browsers use to load images from the local media adapter. */
+    LOCAL_MEDIA_URL: url("http:", "https:").default("http://localhost:4000/v1/store/media"),
     LOCAL_DATA_DIR: z.string().min(1).default(".local"),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== "production") return;
-    for (const name of ["MESSAGE_ADAPTER", "DOCUMENT_ADAPTER"] as const) {
+    for (const name of ["MESSAGE_ADAPTER", "DOCUMENT_ADAPTER", "MEDIA_ADAPTER"] as const) {
       if (env[name] === "local") context.addIssue({ code: "custom", path: [name], message: "The local test adapter cannot run in production" });
     }
   });

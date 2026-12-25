@@ -1,4 +1,4 @@
-import { Building2, LayoutDashboard, LogOut, ShieldCheck, UserLock, Users } from "lucide-react";
+import { Boxes, Building2, FileText, Image, IndianRupee, LayoutDashboard, LogOut, Package, Percent, Settings, ShieldCheck, Tags, UserLock, Users } from "lucide-react";
 import Link from "next/link";
 import { logOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -7,10 +7,18 @@ import { roles, type RoleKey } from "@/lib/labels";
 /** Modules are added here as they are built. A link is hidden when the API would refuse it. */
 const items = [
   { href: "/", label: "Overview", icon: LayoutDashboard, permission: null },
+  { href: "/products", label: "Products", icon: Package, permission: "products:read" },
+  { href: "/catalogue", label: "Catalogue setup", icon: Tags, permission: "products:read" },
+  { href: "/stock", label: "Stock", icon: Boxes, permission: "stock:read" },
+  { href: "/pricing", label: "Pricing", icon: IndianRupee, permission: "pricing:read" },
+  { href: "/tax-rates", label: "Tax rates", icon: Percent, permission: "tax:read" },
+  { href: "/content", label: "Website content", icon: FileText, permission: "cms:read" },
+  { href: "/media", label: "Media library", icon: Image, permission: "cms:read" },
   { href: "/organisations", label: "Business accounts", icon: Building2, permission: "organisations:read" },
   { href: "/employees", label: "Employees", icon: Users, permission: "employees:read" },
   { href: "/roles", label: "Permissions", icon: ShieldCheck, permission: "roles:read" },
   { href: "/privacy-requests", label: "Data requests", icon: UserLock, permission: "customers:delete" },
+  { href: "/settings", label: "Settings", icon: Settings, permission: "settings:read" },
 ];
 
 type SidebarProps = { name: string; role: RoleKey; permissions: string[] };
@@ -25,7 +33,7 @@ export function Sidebar({ name, role, permissions }: SidebarProps) {
           <p className="px-2 text-lg font-extrabold tracking-tight">Healtheasy</p>
           <ThemeToggle />
         </div>
-        <nav aria-label="Main" className="w-full overflow-x-auto lg:flex-1">
+        <nav aria-label="Main" className="w-full overflow-x-auto lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <ul className="flex gap-1 lg:block lg:space-y-1">
             {visible.map(({ href, label, icon: Icon }) => (
               <li key={href}>

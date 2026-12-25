@@ -1,17 +1,16 @@
 import { dateTime, idParams, listOf, pageOf, pageQuery, publicId, text } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
-import { defineRoute, Reply, type RouteDefinition } from "../../http/routes.js";
+import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { safeEqual } from "../../lib/crypto.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import type { Action } from "../access/catalogue.js";
 import { assignedScope, findAssignee, type StaffPrincipal } from "../access/staff-principal.js";
 import { writeAudit } from "../audit/audit.js";
+import { createDocumentLinks, documentLinkQuery, documentLinkView } from "../documents/links.js";
 
 const STATUSES = ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "REJECTED", "SUSPENDED"] as const;
 type Status = (typeof STATUSES)[number];
-const LINK_LIFETIME_MS = 60_000;
 
 const summaryView = z
   .object({
@@ -28,6 +27,8 @@ const detailView = summaryView
   .extend({
     contactName: z.string(),
     contactPhone: z.string(),
+    /** Empty means the default wholesale list. */
+    priceListId: publicId.nullable(),
     documents: z.array(z.object({ id: publicId, kind: z.string(), fileName: z.string(), mimeType: z.string(), sizeBytes: z.number(), createdAt: dateTime })),
     members: z.array(z.object({ name: z.string(), email: z.string(), role: z.string(), status: z.string() })),
     reviews: z.array(z.object({ status: z.enum(STATUSES), note: z.string().nullable(), by: z.string(), createdAt: dateTime })),
@@ -36,6 +37,7 @@ const detailView = summaryView
 
 const include = {
   assignedStaff: { select: { publicId: true, name: true } },
+  priceList: { select: { publicId: true } },
   documents: { orderBy: { id: "asc" } },
   members: { include: { customer: { select: { name: true, email: true } } }, orderBy: { id: "asc" } },
   reviews: { include: { staff: { select: { name: true } } }, orderBy: { id: "desc" } },
@@ -56,6 +58,7 @@ const toDetail = (row: Row) => ({
   ...toSummary(row),
   contactName: row.contactName,
   contactPhone: row.contactPhone,
+  priceListId: row.priceList?.publicId ?? null,
   documents: row.documents.map((item) => ({ ...item, id: item.publicId, createdAt: item.createdAt.toISOString() })),
   members: row.members.map(({ customer, role, status }) => ({ ...customer, role, status })),
   reviews: row.reviews.map((item) => ({ ...item, by: item.staff.name, createdAt: item.createdAt.toISOString() })),
@@ -89,8 +92,7 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
     return row;
   };
   const documentParams = z.object({ id: publicId, documentId: publicId });
-  const signature = (staff: StaffPrincipal, documentId: string, expires: number) =>
-    services.keys.sign("document-link", `${staff.publicId}:${documentId}:${expires}`);
+  const links = createDocumentLinks(services);
 
   const decide = ({ path, permission, summary, from, to, needsNote, subject, message }: Decision) =>
     defineRoute({
@@ -199,7 +201,7 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
       summary: "Create a one-minute link to a document, for the caller only",
       access: { kind: "staff", permission: "organisations:read" },
       params: documentParams,
-      responses: { 200: { description: "The link. Opening it is recorded.", schema: z.object({ path: z.string(), expiresAt: dateTime }).openapi("DocumentLink") } },
+      responses: { 200: { description: "The link. Opening it is recorded.", schema: documentLinkView } },
       handler: ({ staff, params, meta }) =>
         services.db.$transaction(async (tx) => {
           const row = await find(tx, staff, params.id);
@@ -210,9 +212,7 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
             entity: { type: "organisation", id: row.publicId },
             changes: { document: params.documentId },
           });
-          const expires = Date.now() + LINK_LIFETIME_MS;
-          const query = new URLSearchParams({ expires: String(expires), signature: signature(staff, params.documentId, expires) });
-          return { path: `/v1/admin/organisations/${params.id}/documents/${params.documentId}/content?${query}`, expiresAt: new Date(expires).toISOString() };
+          return links.create(staff, params.documentId, `/v1/admin/organisations/${params.id}/documents/${params.documentId}/content`);
         }),
     }),
     defineRoute({
@@ -221,20 +221,13 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
       summary: "Download a document through its link",
       access: { kind: "staff", permission: "organisations:read" },
       params: documentParams,
-      query: z.object({ expires: z.coerce.number().int(), signature: z.string().length(64) }),
+      query: documentLinkQuery,
       responses: { 200: { description: "The file" } },
       async handler({ staff, params, query, res }) {
         const row = await find(services.db, staff, params.id);
         const document = row.documents.find(({ publicId: id }) => id === params.documentId);
         if (!document) throw new AppError("NOT_FOUND", "We could not find this document.");
-        if (query.expires < Date.now() || !safeEqual(query.signature, signature(staff, params.documentId, query.expires))) {
-          throw new AppError("FORBIDDEN", "This link has expired. Open the document again.");
-        }
-        const file = await services.documents.get(document.storageKey);
-        res.setHeader("Content-Type", document.mimeType);
-        // Always a download, so an uploaded file never runs as a page on our address.
-        res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(document.fileName)}`);
-        return new Reply(200, file);
+        return links.open(staff, document, query, res);
       },
     }),
   ];

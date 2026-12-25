@@ -10,6 +10,10 @@ const LIMITED: Record<string, string | null> = {
   audit_logs: "SELECT, INSERT",
   consents: "SELECT, INSERT",
   organisation_reviews: "SELECT, INSERT",
+  product_approvals: "SELECT, INSERT",
+  recalls: "SELECT, INSERT",
+  stock_movements: "SELECT, INSERT",
+  page_versions: "SELECT, INSERT",
   permissions: "SELECT",
   _prisma_migrations: null,
 };

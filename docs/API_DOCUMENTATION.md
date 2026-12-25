@@ -8,7 +8,7 @@ The exact contract for finished endpoints is [api/openapi.json](api/openapi.json
 |---|---|
 | Base paths | `/v1/store`, `/v1/admin`, `/v1/webhooks`, `/v1/health` |
 | Format | JSON with camelCase names. Dates in ISO 8601 UTC. |
-| Money | Whole paise with a currency, such as `{ "amount": 49900, "currency": "INR" }` |
+| Money | Whole paise in fields that end in `Paise`, such as `"pricePaise": 49900`. The currency is always INR. Tax and percentages are whole hundredths of a percent, so 18% is `1800`. |
 | IDs | Public IDs only. Internal numbers are never exposed. |
 | Login | Secure session cookie. Staff and customer cookies are separate. |
 | Changes | Requests that change data need a CSRF token |
@@ -76,15 +76,24 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 
 | Method | Path | Access |
 |---|---|---|
-| GET, POST, PATCH | `/v1/admin/products`, `/variants`, `/categories`, `/brands`, `/attributes` | `products` |
-| POST | `/v1/admin/products/{id}/submit`, `/approve`, `/archive` | `products`, `compliance` |
-| POST, GET | `/v1/admin/product-imports` | `products` |
-| GET, POST, PATCH | `/v1/admin/price-lists`, `/discounts`, `/coupons` | `pricing` |
-| GET, POST | `/v1/admin/tax-rates` | `tax` |
-| GET, POST | `/v1/admin/batches`, `/stock-movements`, `/recalls` | `stock` |
-| GET, POST, PATCH | `/v1/admin/pages`, `/menus`, `/banners`, `/articles`, `/faqs`, `/popups`, `/redirects` | `cms` |
-| POST | `/v1/admin/pages/{id}/publish`, `/unpublish`, `/schedule`, `/restore` | `cms` approve |
-| POST | `/v1/admin/media/uploads` | `cms` |
+| GET, POST, PATCH | `/v1/admin/products`, `/{id}`, `/{id}/variants`, `/{id}/images`, `/{id}/documents` | `products` |
+| POST | `/v1/admin/products/{id}/submit`, `/approve`, `/return`, `/archive`, `/restore` | `products`; approval needs `compliance` approve |
+| GET, POST, PATCH, PUT | `/v1/admin/brands`, `/categories`, `/attributes`, `/{id}/archived`, `/{id}/values` | `products` |
+| GET, PUT | `/v1/admin/regulatory-classes`, `/{key}/requirements` | `products` to read, `compliance` to change |
+| GET, POST | `/v1/admin/product-imports`, `/template`, `/{id}/apply`, `/{id}/cancel` | `products`; a file with prices also needs `pricing` update |
+| GET, POST, PUT | `/v1/admin/price-lists`, `/{id}/prices`, `/{id}/prices/{variantId}`, `/{id}/businesses`, `/v1/admin/organisations/{id}/price-list` | `pricing` |
+| GET, POST, PUT, DELETE | `/v1/admin/discounts`, `/coupons` | `pricing` |
+| GET, POST | `/v1/admin/tax-rates`, `/{id}/rates` | `tax` |
+| GET, POST | `/v1/admin/stock`, `/stock/alerts`, `/batches`, `/batches/{id}/movements`, `/block`, `/unblock` | `stock` |
+| GET, POST | `/v1/admin/recalls` | `recalls`; a recall needs recent 2FA |
+| GET, POST, PUT | `/v1/admin/pages`, `/{id}`, `/{id}/restore-version`, `/{id}/preview-link`, `/{id}/slug`, `/{id}/archived` | `cms` |
+| POST | `/v1/admin/pages/{id}/publish`, `/unpublish`, `/schedule` | `cms` approve |
+| GET, POST, PUT, DELETE | `/v1/admin/menus`, `/banners`, `/popups`, `/faqs`, `/redirects` | `cms`; anything visitors see needs approve |
+| GET, POST, PATCH | `/v1/admin/media`, `/uploads`, `/{id}` | `cms` |
+| GET, PATCH | `/v1/admin/settings` | `settings` |
+| GET | `/v1/store/categories`, `/products`, `/products/{slug}` | Anyone. Approved businesses see their own prices. |
+| GET | `/v1/store/content/layout`, `/pages/{slug}`, `/articles`, `/faqs`, `/redirect`, `/preview` | Public. A preview needs its signed link, which lasts one hour. |
+| POST | `/v1/store/newsletter`, `/confirm`, `/unsubscribe` | Public |
 
 ## 5. Phase 4
 

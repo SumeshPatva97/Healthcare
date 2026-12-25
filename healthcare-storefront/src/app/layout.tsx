@@ -6,6 +6,8 @@ import { themeScript } from "@/lib/theme";
 import "@/styles/globals.css";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { SitePopup } from "@/components/site-popup";
+import { loadLayout } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: { default: "Healtheasy", template: "%s | Healtheasy" },
@@ -13,7 +15,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const [incoming, { header, footer, popup }] = await Promise.all([headers(), loadLayout()]);
+  const nonce = incoming.get("x-nonce") ?? undefined;
   return (
     <html lang="en-IN" suppressHydrationWarning>
       <head>
@@ -24,11 +27,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-surface focus:px-4 focus:py-3">
           Skip to content
         </a>
-        <SiteHeader />
+        <SiteHeader menu={header} />
         <main id="main" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter menu={footer} />
+        {popup && <SitePopup popup={popup} />}
       </body>
     </html>
   );

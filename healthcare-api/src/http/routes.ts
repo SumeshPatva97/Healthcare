@@ -13,6 +13,8 @@ type Area = "health" | "store" | "admin" | "webhooks";
 /** Who may call a route. There is no default, so forgetting it is a compile error. */
 export type Access =
   | { kind: "public" }
+  /** Open to everyone. The customer is given when someone is logged in, and is null otherwise. */
+  | { kind: "visitor" }
   /** `pending` also admits someone who has given a password but not yet a 2FA code. */
   | { kind: "customer"; pending?: true }
   /** `recentTwoFactor` asks for a fresh 2FA code before a sensitive action. */
@@ -27,7 +29,9 @@ type PrincipalFor<A extends Access> = A extends { kind: "staff" | "staff-self" }
   ? { staff: StaffPrincipal }
   : A extends { kind: "customer" }
     ? { customer: CustomerPrincipal }
-    : object;
+    : A extends { kind: "visitor" }
+      ? { customer: CustomerPrincipal | null }
+      : object;
 
 type Input<S> = S extends ZodType ? z.output<S> : undefined;
 
@@ -102,6 +106,8 @@ export function assertSafeAccess({ method, path, access }: Pick<RouteDefinition,
   if (path.startsWith("/v1/admin/") && access.kind !== "staff" && !ownAccount && !PUBLIC_ADMIN_ROUTES.has(path)) {
     throw new Error(`${name} is an admin route and must declare a staff permission`);
   }
+  // The answer can hold business prices, so it may only be read.
+  if (access.kind === "visitor" && method !== "get") throw new Error(`${name} must be a GET to be open to visitors`);
   if (!path.startsWith("/v1/admin/") && (access.kind === "staff" || access.kind === "staff-self")) {
     throw new Error(`${name} uses staff access outside /v1/admin/`);
   }
@@ -120,6 +126,7 @@ export type Guard = {
 const closedGuard: Guard = {
   meta: (req) => ({ requestId: String(req.id), ip: null, userAgent: null }),
   async authorise(_req, { access }) {
+    if (access.kind === "visitor") return { customer: null };
     if (access.kind !== "public") throw new AppError("UNAUTHENTICATED", "Please log in.");
     return {};
   },
@@ -201,6 +208,6 @@ export function buildOpenApiDocument(routes: RouteDefinition[]) {
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Healtheasy API", version: "0.2.0" },
+    info: { title: "Healtheasy API", version: "0.3.0" },
   });
 }

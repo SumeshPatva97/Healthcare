@@ -117,6 +117,14 @@ Approved when the owner asked for Phase 1 to start.
 | A-026 | Browser safety | Every page allows only scripts marked for that one response. Pages are therefore rendered per request, while their data can still be cached. | Blocks injected scripts. The effect on storefront speed is measured in Phase 4. |
 | A-027 | Privacy | Completing a deletion request replaces the person's details with an empty record. An owner of a live business must close it first. | Later tax records need something to point to. The adviser must confirm the retention rules (R-003). |
 | A-028 | Roles | Changing an employee's role is limited to the Superadmin, like permissions and modules. An Admin chooses Manager or Staff only when inviting. | Protected rules 1 and 3. |
+| A-029 | Catalogue | Only people who can approve a product may change one that is already on sale. Others prepare drafts. | A change to a live label or claim needs the same check as the first one. |
+| A-030 | Pricing | Business prices come from the assigned list, then the default wholesale list, then the retail price without GST. | Completes A-014. |
+| A-031 | Pricing | When several discounts fit, only the best one applies. Discounts are not added together. | Stops accidental selling below cost. |
+| A-032 | Import | If any row of a product is wrong, that whole product is skipped. Prices in a file need the `pricing` update right. | No half-imported products, and import is not a way around permissions. |
+| A-033 | Stock | When a product is in several categories, the strictest shelf life limit applies. | The safe choice for customers. |
+| A-034 | Worker | Scheduled jobs are claimed in MySQL. No queue library is used yet. | Few jobs, and several workers can still run safely. Reviewed in Phase 5 with the outbox. |
+| A-035 | Privacy | A consent record names the published policy version, such as `terms-4`. Before the first publication it is `draft-1`. | Shows exactly which text a customer accepted. |
+| A-036 | CMS | Pages are built from fixed kinds of sections. There is no section for HTML or scripts. | Meets the CMS safety rule and keeps the design consistent. |
 
 ## Open questions
 
@@ -127,7 +135,7 @@ Approved when the owner asked for Phase 1 to start.
 | Q-002a | Status of GST, FSSAI and AYUSH-related licences: held, applied for or not yet? | Before launch (launch blocker) |
 | Q-005a | Target launch month. | Before the schedule is dated |
 | Q-006a | Is there an existing payment provider account? | Phase 5; apply early |
-| Q-009a | Dispatch state, accounting software, and whether e-invoicing applies (confirm with accountant). | Phase 3 tax tables, Phase 5 invoices |
+| Q-009a | Dispatch state (set it in the admin panel under Settings), accounting software, and whether e-invoicing applies (confirm with accountant). | Phase 5 invoices |
 | Q-010a | Refund amount above which approval is required. | Phase 5 |
 
 ## Risks and blockers
