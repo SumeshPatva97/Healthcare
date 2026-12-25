@@ -1,0 +1,46 @@
+# Healtheasy
+
+Healthcare and nutrition store with CMS and CRM. Start with the [project status](docs/PROJECT_STATUS.md) and [decision log](docs/DECISION_LOG.md).
+
+| Folder | Purpose | Local address |
+|---|---|---|
+| `healthcare-storefront` | Customer website | http://localhost:3000 |
+| `healthcare-admin-panel` | Admin, CMS and CRM | http://localhost:3001 |
+| `healthcare-api` | API, business rules and database | http://localhost:4000 |
+| `docs` | Requirements, design and contracts | |
+
+## Run it
+
+Needs Node.js 22.12 or later and Docker Desktop, which must be open.
+
+First time only, from this folder:
+
+```powershell
+node scripts/setup-local.mjs
+npm ci --prefix healthcare-api
+npm ci --prefix healthcare-storefront
+npm ci --prefix healthcare-admin-panel
+docker compose up -d --wait
+cd healthcare-api
+npm run db:generate
+npm run db:deploy
+cd ..
+```
+
+Every time:
+
+```powershell
+node scripts/dev.mjs
+```
+
+Component samples are at http://localhost:3000/design-system while developing.
+
+## Check it
+
+| Command | What it runs |
+|---|---|
+| `node scripts/check.mjs` | Contrast, types, lint and tests for all apps |
+| `node scripts/check.mjs --build` | The same, plus production builds |
+| `npm run test:integration` in `healthcare-api` | Tests against the local database and Redis |
+
+After changing an API route, run `npm run openapi` in `healthcare-api`, then `npm run api:types` in both websites.

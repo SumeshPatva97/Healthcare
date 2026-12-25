@@ -1,0 +1,33 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: node scripts/setup-local.mjs
+      - run: for app in api storefront admin-panel; do npm ci --prefix "healthcare-$app"; done
+      - run: npm run db:generate
+        working-directory: healthcare-api
+      - name: Typed clients match the API contract
+        run: |
+          for app in storefront admin-panel; do npm run api:types --prefix "healthcare-$app"; done
+          git diff --exit-code
+      - run: node scripts/check.mjs --build
+      - run: docker compose up -d --wait
+      - run: npm run db:deploy && npm run test:integration
+        working-directory: healthcare-api
