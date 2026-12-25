@@ -21,6 +21,7 @@
     "db:migrate": "prisma migrate dev && npm run db:grants",
     "db:deploy": "prisma migrate deploy && npm run db:grants",
     "db:grants": "tsx scripts/apply-grants.ts",
+    "db:sample": "tsx --env-file=.env scripts/add-sample-data.ts",
     "staff:create-superadmin": "tsx --env-file=.env scripts/create-superadmin.ts"
   },
   "dependencies": {

@@ -36,6 +36,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 | Returns | `return_requests`, `return_items`, `return_inspections` |
 | Invoicing | `invoice_series`, `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines` |
 | CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
+| Enquiries | `enquiries`, for the contact, product question and feedback forms. The lead tables take over in Phase 6. |
 | CRM | `forms`, `form_submissions`, `lead_sources`, `leads`, `lead_activities`, `follow_ups`, `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
 | Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs`, `export_jobs` |
@@ -83,6 +84,8 @@ An order without a customer is a guest order. An order with an organisation is a
 | `price_list_items` | Unique list, variant and minimum quantity. |
 | `customers`, `staff_users` | Unique email in each table. Unique verified phone for customers. |
 | `organisations` | Unique GSTIN among approved businesses. |
+| `product_reviews` | One review per product and customer. Rating from 1 to 5. |
+| `wishlist_items` | One row per customer and product. |
 | `payment_events` | Unique provider and event ID. |
 | `idempotency_keys` | Unique key per caller and operation. |
 | `invoices`, `credit_notes` | Unique document number. |
@@ -98,6 +101,7 @@ An order without a customer is a guest order. An order with an organisation is a
 | Stock allocation | Batches by variant, status and expiry |
 | Expired reservations | Reservations by status and expiry time |
 | Order screens | Orders by status and date, customer and date, organisation and date, assignee and status |
+| Reviews on a product page | Reviews by product, status and date |
 | Lead screens | Leads by assignee and status, phone, email |
 | Reminders | Follow-ups by status and due time |
 | Audit viewer | Audit logs by entity, actor and date |

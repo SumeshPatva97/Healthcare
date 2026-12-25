@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-25. Current phase: **3, Catalogue, stock, pricing and CMS**, ready for owner review.
+Updated 2026-12-25. Current phase: **4, Storefront**, approved by the owner on 2026-12-25.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -59,20 +59,39 @@ The owner approved Phase 2 on 2026-12-25.
 | P3-09 | Worker for scheduled pages, expired reservations and stock checks | Tested | Integration tests; the worker published a scheduled article in the browser journey |
 | P3-10 | Published pages, menus and popups on the store website | Tested | Component tests, browser journey, phone width |
 
+The owner approved Phase 3 on 2026-12-25.
+
+## Phase 4: Storefront
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P4-01 | Product list, categories, search, filters and sorting | Tested | Integration tests, browser journey, phone width |
+| P4-02 | Product page with options, prices, stock and label details | Tested | Integration tests, browser journey, also without JavaScript |
+| P4-03 | Business prices on the store, never shown to anyone else | Tested | Integration tests, browser journey |
+| P4-04 | Wishlist | Tested | Integration tests, browser journey |
+| P4-05 | Product reviews, checked by staff | Tested; writing one is Pending integration with orders | Integration tests; browser journey with a review placed in the database |
+| P4-06 | Contact, product question and feedback forms, with an Enquiries screen | Tested | Integration tests, browser journey |
+| P4-07 | PIN code check | Tested; courier Mocked | Integration tests, browser journey |
+| P4-08 | Email change, deleting documents, cancelling invitations | Tested; email Mocked | Integration tests, browser journey |
+| P4-09 | Sitemap, robots file, canonical addresses and structured data | Tested | Component tests, browser journey |
+| P4-10 | Speed with 100 people browsing | Tested on the development computer | Catalogue API, 300 products: 95% of requests within 160 ms when each person opens a page every second |
+
+Without any pause between requests, 100 at a time take about 1.2 seconds each on the development computer. Speed is measured again on the real server in Phase 8.
+
 Known gaps, to be closed in later phases:
 
 | Gap | Planned for |
 |---|---|
 | The terms and privacy policy have pages, but no final text. Until they are published, consent is saved as version `draft-1`. | Owner and adviser, before launch |
-| Product and category pages, search and filters are not on the store website. Page sections for chosen products and categories stay empty until then. | Phase 4 |
+| Nobody can write a review yet, because only people who received a product may. | Phase 5 |
+| Page loading speed on phones (LCP) has not been measured. | Phase 8 |
 | A recall does not list the affected orders yet. | Phase 5 |
-| A customer cannot change their email address, and an owner cannot delete a document or cancel an invitation. | Phase 4 account pages |
 | Staff answer a request for a copy of someone's data by hand. | Phase 7 exports |
 | Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
 
 ## Later phases
 
-Phases 4 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phases 5 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 

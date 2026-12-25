@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-25)
+
+- The store has product, category, search and article pages, with filters, sorting, related products and prices for approved businesses.
+- Wishlist, and product reviews that staff check before they are shown.
+- Contact, product question and feedback forms. Messages arrive on the new Enquiries screen in the admin panel.
+- A PIN code check on the product page, using a test courier.
+- Customers can change their email address. Business owners can delete documents and cancel invitations.
+- Sitemap, robots file and structured data for search engines.
+- `npm run db:sample` fills an empty local database with sample products.
+- After pulling, run `node scripts/setup-local.mjs` and `docker compose up -d --wait`, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
 ## 0.3.0 (2026-12-25)
 
 - Products with variants, nutrition facts, documents and images. A product goes on sale only after it has everything its classification needs and an approver accepts it.

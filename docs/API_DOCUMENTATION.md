@@ -99,11 +99,17 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/v1/store/products`, `/products/{slug}`, `/categories`, `/brands` | Public. Prices depend on the customer. |
-| GET | `/v1/store/content/{slug}`, `/articles`, `/menus` | Public |
-| GET, POST | `/v1/store/products/{slug}/reviews` | Public to read, verified buyer to write |
-| GET, PUT, DELETE | `/v1/store/wishlist` | Customer |
+| GET | `/v1/store/products`, `/products/{slug}`, `/product-filters`, `/categories` | Public. Approved businesses see their own prices. |
+| GET | `/v1/store/sitemap` | Public |
+| GET, POST | `/v1/store/products/{slug}/reviews`, `/my-review` | Public to read, verified buyer to write |
+| GET, PUT, DELETE | `/v1/store/wishlist`, `/{productId}` | Customer |
 | GET | `/v1/store/delivery-check?pincode=` | Public |
+| POST | `/v1/store/enquiries` | Public, rate limited |
+| POST | `/v1/store/account/email`, `/email/confirm` | Customer; the link also needs the password |
+| DELETE | `/v1/store/business-applications/{id}/documents/{documentId}` | Business owner, before approval |
+| GET, DELETE | `/v1/store/business-applications/{id}/invitations`, `/{invitationId}` | Business owner |
+| GET, POST | `/v1/admin/reviews`, `/{id}/approve`, `/{id}/reject` | `reviews` |
+| GET, PATCH, POST | `/v1/admin/enquiries`, `/{id}`, `/{id}/assign` | `leads` |
 
 ## 6. Phase 5
 

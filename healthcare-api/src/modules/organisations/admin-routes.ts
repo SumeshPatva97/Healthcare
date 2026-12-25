@@ -106,6 +106,8 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
       async handler({ staff, params, body, meta }) {
         const row = await services.db
           .$transaction(async (tx) => {
+            // The owner may be deleting a document at this moment.
+            await tx.$queryRaw`SELECT id FROM organisations WHERE public_id = ${params.id} FOR UPDATE`;
             const before = await find(tx, staff, params.id);
             if (!from.includes(before.status)) throw new AppError("CONFLICT", "This cannot be done from the business's current status. Refresh the page.");
             if (to === "APPROVED" && !before.documents.some(({ kind }) => kind === "GST_CERTIFICATE")) {

@@ -1,4 +1,3 @@
-import type { Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../lib/errors.js";
 import type { Transaction } from "../../lib/services.js";
 import type { ModuleKey, Permission, RoleKey } from "./catalogue.js";
@@ -52,8 +51,10 @@ export async function loadStaff(db: Transaction, session: { id: bigint; ownerId:
 
 export const can = (staff: StaffPrincipal, permission: Permission) => staff.permissions.has(permission);
 
+type AssignedScope = { assignedStaffId?: bigint } | { OR: { assignedStaffId?: bigint | null; assignedStaff?: { managerId: bigint } }[] };
+
 /** Limits a query to the records this employee may see. Add it to every query on assigned records. */
-export function assignedScope(staff: StaffPrincipal): { assignedStaffId?: bigint } | Pick<Prisma.OrganisationWhereInput, "OR"> {
+export function assignedScope(staff: StaffPrincipal): AssignedScope {
   if (staff.scope === "ALL") return {};
   if (staff.scope === "OWN") return { assignedStaffId: staff.id };
   return { OR: [{ assignedStaffId: null }, { assignedStaffId: staff.id }, { assignedStaff: { managerId: staff.id } }] };

@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api/server";
 import { APPLICATION_STATUS, BUSINESS_TYPES, DOCUMENT_KINDS, formatDate, optionsOf, type Application } from "@/lib/labels";
 import { required } from "../require";
-import { acceptInvitation, apply, declineInvitation, inviteMember, removeMember, resubmit, uploadDocument } from "./actions";
+import { acceptInvitation, apply, cancelInvitation, declineInvitation, deleteDocument, inviteMember, removeMember, resubmit, uploadDocument } from "./actions";
 
 export const metadata: Metadata = { title: "Business account" };
 
@@ -29,9 +29,12 @@ function Documents({ application }: { application: Application }) {
       {application.documents.length > 0 && (
         <ul className="mb-6 divide-y divide-line">
           {application.documents.map((document) => (
-            <li key={document.id} className="py-3 first:pt-0">
-              <p className="font-semibold">{DOCUMENT_KINDS[document.kind]}</p>
-              <p className="text-sm break-all text-muted">{document.fileName}, added {formatDate(document.createdAt)}</p>
+            <li key={document.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
+              <div className="min-w-0">
+                <p className="font-semibold">{DOCUMENT_KINDS[document.kind]}</p>
+                <p className="text-sm break-all text-muted">{document.fileName}, added {formatDate(document.createdAt)}</p>
+              </div>
+              {open && <ActionForm action={deleteDocument.bind(null, application.id, document.id)} submitLabel="Delete" variant="danger" className="space-y-2" />}
             </li>
           ))}
         </ul>
@@ -47,8 +50,11 @@ function Documents({ application }: { application: Application }) {
 }
 
 async function Members({ application }: { application: Application }) {
-  const path = { id: application.id };
-  const { data } = await required(api.GET("/v1/store/business-applications/{id}/members", { params: { path } }));
+  const params = { path: { id: application.id } };
+  const [{ data }, invitations] = await Promise.all([
+    required(api.GET("/v1/store/business-applications/{id}/members", { params })),
+    required(api.GET("/v1/store/business-applications/{id}/invitations", { params })),
+  ]);
   return (
     <Panel title="People who can buy" intro="They order with their own login, at your business prices.">
       <ul className="mb-6 divide-y divide-line">
@@ -62,9 +68,26 @@ async function Members({ application }: { application: Application }) {
           </li>
         ))}
       </ul>
+      {invitations.data.length > 0 && (
+        <div className="mb-6 space-y-3">
+          <h3 className="font-bold">Invited, not joined yet</h3>
+          <p className="text-sm text-muted">Only people with a Healtheasy account can accept. We cannot tell you who has one.</p>
+          <ul className="divide-y divide-line">
+            {invitations.data.map((invitation) => (
+              <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
+                <div className="min-w-0">
+                  <p className="font-semibold break-all">{invitation.email}</p>
+                  <p className="text-sm text-muted">Invited {formatDate(invitation.invitedAt)}, open until {formatDate(invitation.expiresAt)}</p>
+                </div>
+                <ActionForm action={cancelInvitation.bind(null, application.id, invitation.id)} submitLabel="Cancel invitation" variant="secondary" className="space-y-2" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {application.status === "APPROVED" && (
         <ActionForm action={inviteMember.bind(null, application.id)} submitLabel="Invite">
-          <FormField label="Email of the person to invite" name="email" type="email" required autoComplete="off" hint="They appear in this list after they accept." />
+          <FormField label="Email of the person to invite" name="email" type="email" required autoComplete="off" hint="They can accept for 30 days. They can buy after they accept." />
         </ActionForm>
       )}
     </Panel>

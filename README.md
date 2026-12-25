@@ -30,6 +30,8 @@ cd ..
 
 The last command prints a link for choosing the first Superadmin's password. Open it once the apps are running.
 
+To try the store with sample products, run `npm run db:sample` in `healthcare-api`. It only works while the database has no products.
+
 After pulling a new version, run `node scripts/setup-local.mjs` for new settings, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`. If `db:deploy` asks for it, also run `node scripts/upgrade-local-database.mjs`.
 
 Every time:

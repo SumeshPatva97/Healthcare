@@ -30,6 +30,7 @@ const shared = [
   z.object({ type: z.literal("articles"), title, count: z.number().int().min(1).max(12) }),
   z.object({ type: z.literal("faqs"), title, topic: text(80).nullable() }),
   z.object({ type: z.literal("newsletter"), title, text: text(300).nullable() }),
+  z.object({ type: z.literal("enquiry"), title, text: text(300).nullable(), kind: z.enum(["CONTACT", "FEEDBACK"]) }),
 ] as const;
 
 const imageBlock = z.object({ type: z.literal("image"), imageId: publicId, caption: text(300).nullable() });

@@ -45,6 +45,10 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
   await removeTwoFactor(tx, "customer", customerId);
   await tx.customerAddress.deleteMany({ where: { customerId } });
   await tx.organisationMember.deleteMany({ where: { customerId, role: "BUYER" } });
+  await tx.wishlistItem.deleteMany({ where: { customerId } });
+  await tx.productReview.deleteMany({ where: { customerId } });
+  const { email } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
+  await tx.enquiry.deleteMany({ where: { email } });
   await tx.customer.update({
     where: { id: customerId },
     data: {

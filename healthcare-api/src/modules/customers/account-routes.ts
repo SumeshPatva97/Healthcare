@@ -3,7 +3,9 @@ import {
   currentPassword,
   customerPassword,
   dateTime,
+  email,
   idParams,
+  linkToken,
   phone,
   publicId,
   recoveryCodes,
@@ -15,16 +17,17 @@ import {
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import type { CustomerAddress } from "../../generated/prisma/client.js";
+import { sha256 } from "../../lib/crypto.js";
 import { AppError } from "../../lib/errors.js";
 import { hashPassword } from "../../lib/password.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { diff, writeAudit } from "../audit/audit.js";
-import { checkTwoFactorCode, finishTwoFactorSetup, listSessions, turnOffTwoFactor } from "../identity/login.js";
-import { revokeAllSessions, setSessionCookies } from "../identity/sessions.js";
+import { checkPassword, checkTwoFactorCode, finishTwoFactorSetup, listSessions, turnOffTwoFactor } from "../identity/login.js";
+import { createSession, revokeAllSessions, setSessionCookies } from "../identity/sessions.js";
 import { checkCode, issueCode } from "../identity/tokens.js";
-import { startSetup } from "../identity/two-factor.js";
+import { hasTwoFactor, startSetup } from "../identity/two-factor.js";
 import { STATE_CODES } from "../organisations/gstin.js";
-import { confirmPassword, customerActor, fieldError, isDuplicate, lockCustomer } from "./helpers.js";
+import { closeEmailChange, confirmPassword, customerActor, fieldError, findEmailChange, isDuplicate, issueEmailChange, lockCustomer } from "./helpers.js";
 import type { CustomerPrincipal } from "./principal.js";
 
 const MAX_ADDRESSES = 20;
@@ -70,6 +73,8 @@ const addressView = z
 
 const showAddress = ({ publicId: id, ...address }: CustomerAddress) => ({ ...address, id });
 
+const usedLink = () => new AppError("VALIDATION_FAILED", "This link has expired or can no longer be used. Log in and ask for a new one.");
+
 export function customerAccountRoutes(services: Services): RouteDefinition[] {
   const { db } = services;
 
@@ -85,6 +90,31 @@ export function customerAccountRoutes(services: Services): RouteDefinition[] {
       business: customer.business && { id: customer.business.publicId, legalName: customer.business.legalName },
       createdAt: row.createdAt.toISOString(),
     };
+  }
+
+  /** The old address always gets the same notice, and the caller never learns whether the new one is taken. */
+  async function sendEmailChange(from: string, to: string, token: string): Promise<void> {
+    const { messenger, config } = services;
+    await messenger.email({
+      to: from,
+      subject: "Someone asked to change your Healtheasy email",
+      text: "Someone who is logged in to your Healtheasy account asked to use a different email address. The change happens only after the new address is confirmed.\n\nIf this was you, there is nothing to do here. If it was not, change your password now. That also stops this change.",
+    });
+    const taken = await db.customer.findUnique({ where: { email: to } });
+    if (taken) {
+      if (taken.status !== "ACTIVE") return;
+      await messenger.email({
+        to,
+        subject: "You already have a Healtheasy account",
+        text: `Someone asked to use this email for another Healtheasy account, but it already has one. Nothing has changed.\n\nLog in: ${config.storefrontOrigin}/login\nChoose a new password: ${config.storefrontOrigin}/forgot-password\n\nIf this was not you, ignore this email.`,
+      });
+      return;
+    }
+    await messenger.email({
+      to,
+      subject: "Confirm your new email for Healtheasy",
+      text: `Open this link within 24 hours to use this email for your Healtheasy account. You will need your password:\n${config.storefrontOrigin}/confirm-email?token=${token}\n\nIf you did not ask for this, ignore this email.`,
+    });
   }
 
   const clearDefault = (tx: Transaction, customerId: bigint) =>
@@ -147,6 +177,86 @@ export function customerAccountRoutes(services: Services): RouteDefinition[] {
           await revokeAllSessions(tx, "customer", customer.id, customer.session.id);
           await writeAudit(tx, meta, { actor: customerActor(customer), action: "customer.password_changed", entity: { type: "customer", id: customer.publicId } });
         });
+      },
+    }),
+    defineRoute({
+      method: "post",
+      path: "/v1/store/account/email",
+      summary: "Ask to change the email address",
+      access: { kind: "customer" },
+      rateLimit: CODE_LIMIT,
+      body: z.object({ newEmail: email, currentPassword, code: twoFactorCode.optional() }),
+      responses: { 202: { description: "The same answer whether or not the new address belongs to another account" } },
+      async handler({ customer, body, meta }) {
+        if (body.newEmail === customer.email) throw fieldError("newEmail", "This is already your email address.");
+        await confirmPassword(services, meta, customer, body.currentPassword, "currentPassword");
+        if (customer.hasTwoFactor) {
+          if (!body.code) throw fieldError("code", "Enter the code from your authenticator app.");
+          await checkTwoFactorCode(services, "customer", meta, customer, body.code);
+        }
+        const allowed =
+          (await services.rateLimiter.allow(`change-email:customer:${customer.id}`, 5, 3600)) &&
+          (await services.rateLimiter.allow(`change-email:address:${sha256(body.newEmail)}`, 5, 3600));
+        if (!allowed) throw new AppError("RATE_LIMITED", "Too many links were sent. Please try again in an hour.");
+        // Saved even when the address is taken, so an earlier link stops working either way and gives nothing away.
+        const token = await db.$transaction(async (tx) => {
+          const issued = await issueEmailChange(tx, customer.id, body.newEmail);
+          await writeAudit(tx, meta, {
+            actor: customerActor(customer),
+            action: "customer.email_change_requested",
+            entity: { type: "customer", id: customer.publicId },
+            changes: { email: { from: customer.email, to: body.newEmail } },
+          });
+          return issued;
+        });
+        services.background(() => sendEmailChange(customer.email, body.newEmail, token));
+      },
+    }),
+    defineRoute({
+      method: "post",
+      path: "/v1/store/account/email/confirm",
+      summary: "Confirm a new email address, end every session and log in",
+      access: { kind: "public" },
+      rateLimit: CODE_LIMIT,
+      // The password is needed too. Otherwise a mistyped address would give the account to whoever receives the link.
+      body: z.object({ token: linkToken, password: currentPassword }),
+      responses: { 200: { description: "Changed and logged in", schema: z.object({ stage: z.enum(["complete", "two_factor"]) }) } },
+      async handler({ body, meta, res }) {
+        const link = await findEmailChange(db, body.token);
+        if (!link) throw usedLink();
+        const { owner, target } = link;
+        await checkPassword(services, "customer", meta, { email: owner.email, password: body.password, person: owner });
+        const needsCode = await hasTwoFactor(db, "customer", owner.id);
+        const session = await db
+          .$transaction(async (tx) => {
+            await lockCustomer(tx, owner.id);
+            if (!(await closeEmailChange(tx, link))) throw usedLink();
+            const now = new Date();
+            await tx.customer.update({ where: { id: owner.id }, data: { email: target, emailVerifiedAt: now, lastLoginAt: now } });
+            // Answers to earlier messages go to the new address. An address that was never verified may be someone else's.
+            if (owner.emailVerifiedAt) await tx.enquiry.updateMany({ where: { email: owner.email }, data: { email: target } });
+            await revokeAllSessions(tx, "customer", owner.id);
+            await writeAudit(tx, meta, {
+              actor: customerActor(owner),
+              action: "customer.email_changed",
+              entity: { type: "customer", id: owner.publicId },
+              changes: { email: { from: owner.email, to: target } },
+            });
+            return createSession(tx, "customer", { ownerId: owner.id, twoFactorAt: null, meta });
+          })
+          .catch((error: unknown) => {
+            // Someone else has taken this address since the link was sent.
+            throw isDuplicate(error) ? usedLink() : error;
+          });
+        services.background(() =>
+          services.messenger.email({
+            to: owner.email,
+            subject: "Your Healtheasy email has changed",
+            text: "Your Healtheasy account now uses a different email address, and this one can no longer log in.\n\nIf this was not you, contact us at once.",
+          }),
+        );
+        setSessionCookies(res, services, "customer", session);
+        return { stage: needsCode ? "two_factor" : "complete" };
       },
     }),
     defineRoute({

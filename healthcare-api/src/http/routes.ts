@@ -208,6 +208,6 @@ export function buildOpenApiDocument(routes: RouteDefinition[]) {
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Healtheasy API", version: "0.3.0" },
+    info: { title: "Healtheasy API", version: "0.4.0" },
   });
 }

@@ -3,6 +3,7 @@ import request from "supertest";
 import { createApp } from "../../../src/http/app.js";
 import { createKeys, randomToken, sha256 } from "../../../src/lib/crypto.js";
 import { createDatabase } from "../../../src/lib/dependencies.js";
+import { createLocalCourier } from "../../../src/lib/courier.js";
 import type { DocumentStore } from "../../../src/lib/document-store.js";
 import { createLogger } from "../../../src/lib/logger.js";
 import type { Email, Sms } from "../../../src/lib/messenger.js";
@@ -37,6 +38,7 @@ export function createHarness() {
       if (!file) throw new Error("No such file");
       return file;
     },
+    delete: async (key) => void files.delete(key),
   };
   const background = createBackground(logger);
   const keys = createKeys({ signingKey: "a".repeat(64), encryptionKey: "b".repeat(64) });
@@ -46,6 +48,7 @@ export function createHarness() {
     keys,
     documents,
     media: { put: async (key, data) => (await documents.put(key, data), `https://media.test/${key}`), get: documents.get },
+    courier: createLocalCourier(),
     messenger: { email: async (message) => void emails.push(message), sms: async (message) => void texts.push(message) },
     rateLimiter: createMemoryRateLimiter(),
     background: background.run,

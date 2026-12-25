@@ -83,6 +83,162 @@ describe("documents", () => {
   });
 });
 
+describe("deleting a document", () => {
+  it("is possible only for the owner, and only until approval", async () => {
+    const [organisation, other] = [await harness.createOrganisation(), await harness.createOrganisation()];
+    const { client } = organisation.owner;
+    const [document] = organisation.documents;
+    const path = `${APPLICATIONS}/${organisation.publicId}/documents/${document!.publicId}`;
+    expect((await other.owner.client.delete(path)).status).toBe(404);
+    // Another business's document cannot be reached through one's own.
+    expect((await other.owner.client.delete(`${APPLICATIONS}/${other.publicId}/documents/${document!.publicId}`)).status).toBe(404);
+    const buyer = await harness.createCustomer();
+    await db.organisationMember.create({ data: { organisationId: organisation.id, customerId: buyer.id, role: "BUYER", status: "ACTIVE" } });
+    expect((await buyer.client.delete(path)).status).toBe(404);
+    for (const status of ["APPROVED", "SUSPENDED"] as const) {
+      await db.organisation.update({ where: { id: organisation.id }, data: { status } });
+      expect((await client.delete(path)).status).toBe(409);
+    }
+    expect(await db.organisationDocument.count({ where: { id: document!.id } })).toBe(1);
+
+    await db.organisation.update({ where: { id: organisation.id }, data: { status: "SUBMITTED" } });
+    const staff = await harness.createStaff({ role: "admin" });
+    const file = `/v1/admin/organisations/${organisation.publicId}/documents/${document!.publicId}`;
+    const link = (await staff.client.post(`${file}/link`)).body.path as string;
+    expect((await staff.client.get(link)).status).toBe(200);
+    expect((await client.delete(path)).status).toBe(204);
+    expect((await client.delete(path)).status).toBe(404);
+    await harness.settle();
+    expect(harness.files.has(document!.storageKey)).toBe(false);
+    // A link made just before stops working too.
+    expect((await staff.client.get(link)).status).toBe(404);
+    expect((await staff.client.post(`${file}/link`)).status).toBe(404);
+    expect((await harness.audit(organisation.publicId)).map(({ action }) => action)).toContain("organisation.document_deleted");
+  });
+
+  it("cannot leave an approved business without its GST certificate", async () => {
+    const staff = await harness.createStaff({ role: "admin" });
+    for (let round = 0; round < 8; round++) {
+      const organisation = await harness.createOrganisation();
+      const answers = await Promise.all([
+        staff.client.post(`/v1/admin/organisations/${organisation.publicId}/approve`, {}),
+        organisation.owner.client.delete(`${APPLICATIONS}/${organisation.publicId}/documents/${organisation.documents[0]!.publicId}`),
+      ]);
+      expect([[200, 409], [409, 204]]).toContainEqual(answers.map(({ status }) => status));
+      const { status, documents } = await db.organisation.findUniqueOrThrow({ where: { id: organisation.id }, include: { documents: true } });
+      expect(documents.length).toBe(status === "APPROVED" ? 1 : 0);
+      // Frees the GSTIN, so the next round can be approved too.
+      await db.organisation.update({ where: { id: organisation.id }, data: { status: "REJECTED", approvedGstin: null } });
+    }
+  });
+});
+
+describe("invitations sent by the owner", () => {
+  type Sent = { id: string; email: string };
+  const setUp = async () => {
+    const organisation = await harness.createOrganisation({ status: "APPROVED" });
+    const base = `${APPLICATIONS}/${organisation.publicId}`;
+    const { client } = organisation.owner;
+    return {
+      organisation, base, client,
+      invite: (address: string) => client.post(`${base}/members`, { email: address }),
+      sent: async () => (await client.get(`${base}/invitations`)).body.data as Sent[],
+    };
+  };
+  const received = async (customer: Customer) => (await customer.client.get("/v1/store/account/business-invitations")).body.data as { id: string }[];
+
+  it("look the same with and without an account, whatever the invited person does", async () => {
+    const { base, client, invite, sent } = await setUp();
+    const buyer = await harness.createCustomer({ name: "Secret Name" });
+    const stranger = `nobody-${randomUUID()}@shop.test`;
+    for (const address of [buyer.email, stranger, buyer.email, stranger]) expect((await invite(address)).status).toBe(202);
+    const before = await sent();
+    expect(before.map(({ email }) => email)).toEqual([stranger, buyer.email]);
+    expect(Object.keys(before[0]!)).toEqual(Object.keys(before[1]!));
+    expect(JSON.stringify(before)).not.toContain("Secret Name");
+
+    // A refusal would also reveal that the account exists.
+    const [invitation] = await received(buyer);
+    await buyer.client.delete(`/v1/store/account/business-invitations/${invitation!.id}`);
+    expect(await sent()).toEqual(before);
+    // They can be invited again.
+    await invite(buyer.email);
+    expect(await received(buyer)).toHaveLength(1);
+    expect(await sent()).toEqual(before);
+
+    const cancelled = [];
+    for (const { id } of before) cancelled.push(await client.delete(`${base}/invitations/${id}`), await client.delete(`${base}/invitations/${id}`));
+    expect(cancelled.map(({ status }) => status)).toEqual([204, 404, 204, 404]);
+    expect(await sent()).toEqual([]);
+    expect(await received(buyer)).toEqual([]);
+  });
+
+  it("cannot be seen or cancelled by anyone else", async () => {
+    const { organisation, base, invite, sent } = await setUp();
+    const other = await setUp();
+    const buyer = await harness.createCustomer();
+    await invite(buyer.email);
+    const [{ id }] = (await sent()) as [Sent];
+    for (const { client } of [other, buyer]) {
+      expect((await client.get(`${base}/invitations`)).status).toBe(404);
+      expect((await client.delete(`${base}/invitations/${id}`)).status).toBe(404);
+    }
+    expect((await other.client.delete(`${other.base}/invitations/${id}`)).status).toBe(404);
+    expect(await other.sent()).toEqual([]);
+    expect(await received(buyer)).toHaveLength(1);
+
+    await buyer.client.post(`/v1/store/account/business-invitations/${id}/accept`);
+    expect((await buyer.client.get(`${base}/invitations`)).status).toBe(404);
+    // Once accepted, the person is a buyer and is removed as one.
+    expect(await sent()).toEqual([]);
+    expect((await organisation.owner.client.delete(`${base}/invitations/${id}`)).status).toBe(404);
+    expect((await buyer.client.get("/v1/store/account")).body.business).not.toBeNull();
+  });
+
+  it("follow the person when their email changes", async () => {
+    const { base, client, invite, sent } = await setUp();
+    const buyer = await harness.createCustomer();
+    await invite(buyer.email);
+    await db.customer.update({ where: { id: buyer.id }, data: { email: `moved-${randomUUID()}@shop.test` } });
+    const [{ id }] = (await sent()) as [Sent];
+    expect((await client.delete(`${base}/invitations/${id}`)).status).toBe(204);
+    expect(await received(buyer)).toEqual([]);
+  });
+
+  it("end after thirty days and can then be sent again", async () => {
+    const { organisation, invite, sent } = await setUp();
+    const buyer = await harness.createCustomer();
+    await invite(buyer.email);
+    const [{ id }] = (await sent()) as [Sent];
+    const past = new Date(Date.now() - 31 * 86_400_000);
+    await db.verificationToken.updateMany({ where: { ownerId: organisation.owner.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await db.organisationMember.update({ where: { publicId: id }, data: { createdAt: past } });
+    expect(await sent()).toEqual([]);
+    expect(await received(buyer)).toEqual([]);
+    expect((await buyer.client.post(`/v1/store/account/business-invitations/${id}/accept`)).status).toBe(404);
+    await invite(buyer.email);
+    expect(await sent()).toHaveLength(1);
+    expect(await received(buyer)).toHaveLength(1);
+  });
+
+  it("are either accepted or cancelled when both happen at once", async () => {
+    const { base, client, invite, sent } = await setUp();
+    for (let round = 0; round < 4; round += 1) {
+      const buyer = await harness.createCustomer();
+      await invite(buyer.email);
+      const [{ id }] = (await sent()) as [Sent];
+      const [accepted, cancelled] = await Promise.all([
+        buyer.client.post(`/v1/store/account/business-invitations/${id}/accept`),
+        client.delete(`${base}/invitations/${id}`),
+      ]);
+      expect([accepted.status, cancelled.status].sort()).toEqual([204, 404]);
+      const { business } = (await buyer.client.get("/v1/store/account")).body;
+      expect(business === null).toBe(accepted.status === 404);
+      expect(await sent()).toEqual([]);
+    }
+  });
+});
+
 describe("buyers", () => {
   it("join only when they accept, and lose access when removed or when the business is suspended", async () => {
     const organisation = await harness.createOrganisation({ status: "APPROVED" });

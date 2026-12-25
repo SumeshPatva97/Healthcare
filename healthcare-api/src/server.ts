@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { loadEnv } from "./config/env.js";
 import { createApp } from "./http/app.js";
+import { createLocalCourier } from "./lib/courier.js";
 import { createKeys } from "./lib/crypto.js";
 import { createDatabase, createRedis } from "./lib/dependencies.js";
 import { createLocalDocumentStore } from "./lib/document-store.js";
@@ -23,6 +24,7 @@ const app = createApp({
   messenger: createLocalMessenger(join(env.LOCAL_DATA_DIR, "messages")),
   documents: createLocalDocumentStore(join(env.LOCAL_DATA_DIR, "documents")),
   media: createLocalMediaStore(join(env.LOCAL_DATA_DIR, "media"), env.LOCAL_MEDIA_URL),
+  courier: createLocalCourier(),
   rateLimiter: createRedisRateLimiter(redis),
   background: background.run,
   health: {

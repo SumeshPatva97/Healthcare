@@ -143,7 +143,12 @@ describe("daily stock check", () => {
   it("lists products that are running low", async () => {
     const { variant } = await h.createProduct({ status: "PUBLISHED" });
     await h.createBatch(variant.id, { quantity: 3 });
-    const { body } = await admin.client.get("/v1/admin/stock/alerts");
-    expect(body.low).toContainEqual(expect.objectContaining({ sellable: 3, variant: expect.objectContaining({ id: variant.publicId }) }));
+    const mine = expect.objectContaining({ sellable: 3, variant: expect.objectContaining({ id: variant.publicId }) });
+    expect((await admin.client.get(`/v1/admin/stock?q=${variant.sku}`)).body.data).toEqual([mine]);
+    const { low } = (await admin.client.get("/v1/admin/stock/alerts")).body as { low: { sellable: number; lowStockLevel: number }[] };
+    expect(low.every(({ sellable, lowStockLevel }) => sellable <= lowStockLevel)).toBe(true);
+    // The list ends at 100, emptiest first. Tests in other files, which run at the same time, can fill it with products that have no stock.
+    if (low.length < 100) expect(low).toContainEqual(mine);
+    else expect(low.every(({ sellable }) => sellable <= 3)).toBe(true);
   });
 });

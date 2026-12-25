@@ -18,6 +18,11 @@ export async function verifyPhone(_state: FormState, form: FormData): Promise<Fo
   return change(form, () => api.POST("/v1/store/account/phone/verify", { body: { code: textFrom(form, "code") } }), "Verified.");
 }
 
+export async function changeEmail(_state: FormState, form: FormData): Promise<FormState> {
+  const body = { newEmail: textFrom(form, "newEmail"), currentPassword: textFrom(form, "currentPassword"), code: textFrom(form, "code") || undefined };
+  return submit(form, () => api.POST("/v1/store/account/email", { body }), "Check the inbox of your new email. If the address can be used, a link is on its way. It works for 24 hours.");
+}
+
 export async function changePassword(_state: FormState, form: FormData): Promise<FormState> {
   const body = { currentPassword: textFrom(form, "currentPassword"), newPassword: textFrom(form, "newPassword") };
   return submit(form, () => api.POST("/v1/store/account/password", { body }), "Password changed. Other devices have been logged out.");

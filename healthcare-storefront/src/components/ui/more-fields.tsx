@@ -17,13 +17,13 @@ function Note({ id, hint, error }: { id: string; hint?: string; error?: string }
   return note ? <p id={id} className={`mt-1.5 text-sm ${error ? "text-danger" : "text-muted"}`}>{note}</p> : null;
 }
 
-type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> & Common & { options: { value: string; label: string }[] };
+type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> & Common & { options: { value: string; label: string }[]; /** For filters, where "(optional)" goes without saying. An empty choice such as "All brands" must not be `required`: browsers would refuse to send the form. */ filter?: boolean };
 
-export function SelectField({ label, hint, error, required, options, ...props }: SelectFieldProps) {
+export function SelectField({ label, hint, error, required, filter, options, ...props }: SelectFieldProps) {
   const id = useId();
   return (
     <div>
-      <Label htmlFor={id} label={label} required={required} />
+      <Label htmlFor={id} label={label} required={required || filter} />
       <select id={id} required={required} aria-invalid={error ? true : undefined} aria-describedby={error || hint ? `${id}-note` : undefined} className={`min-h-11 ${box(error)}`} {...props}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>

@@ -51,22 +51,24 @@ model StaffUser {
   createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
 
-  role          Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  manager       StaffUser?           @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
-  reports       StaffUser[]          @relation("Reports")
-  modules       StaffModuleAccess[]
-  sessions      StaffSession[]
-  totp          StaffTotp?
-  recoveryCodes StaffRecoveryCode[]
-  tokens        StaffToken[]
-  organisations Organisation[]
-  reviews       OrganisationReview[]
-  dataRequests  DataRequest[]
-  approvals     ProductApproval[]
-  movements     StockMovement[]
-  recalls       Recall[]
-  importJobs    ImportJob[]
-  pageVersions  PageVersion[]
+  role             Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  manager          StaffUser?           @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports          StaffUser[]          @relation("Reports")
+  modules          StaffModuleAccess[]
+  sessions         StaffSession[]
+  totp             StaffTotp?
+  recoveryCodes    StaffRecoveryCode[]
+  tokens           StaffToken[]
+  organisations    Organisation[]
+  reviews          OrganisationReview[]
+  dataRequests     DataRequest[]
+  approvals        ProductApproval[]
+  movements        StockMovement[]
+  recalls          Recall[]
+  importJobs       ImportJob[]
+  pageVersions     PageVersion[]
+  moderatedReviews ProductReview[]
+  enquiries        Enquiry[]
 
   @@index([status])
   @@map("staff_users")
@@ -221,6 +223,8 @@ model Customer {
   memberships   OrganisationMember[]
   consents      Consent[]
   dataRequests  DataRequest[]
+  wishlist      WishlistItem[]
+  reviews       ProductReview[]
 
   @@index([phone])
   @@map("customers")
@@ -616,6 +620,9 @@ model Product {
   ingredients     ProductIngredient[]
   documents       ProductDocument[]
   approvals       ProductApproval[]
+  wishlistItems   WishlistItem[]
+  reviews         ProductReview[]
+  enquiries       Enquiry[]
 
   @@index([status, name])
   @@fulltext([name, brandName, searchKeywords])
@@ -1337,4 +1344,82 @@ model JobRun {
   result     Json?
 
   @@map("job_runs")
+}
+
+/// Phase 4: storefront
+
+model WishlistItem {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  customerId BigInt   @map("customer_id") @db.UnsignedBigInt
+  productId  BigInt   @map("product_id") @db.UnsignedBigInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@map("wishlist_items")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Written by someone who bought the product. Shown only after a person has approved it.
+model ProductReview {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  productId   BigInt       @map("product_id") @db.UnsignedBigInt
+  customerId  BigInt       @map("customer_id") @db.UnsignedBigInt
+  /// The name shown with the review, chosen by the customer.
+  authorName  String       @map("author_name") @db.VarChar(60)
+  rating      Int          @db.UnsignedTinyInt
+  title       String?      @db.VarChar(120)
+  body        String       @db.VarChar(2000)
+  status      ReviewStatus @default(PENDING)
+  moderatorId BigInt?      @map("moderator_id") @db.UnsignedBigInt
+  moderatedAt DateTime?    @map("moderated_at") @db.DateTime(3)
+  /// Why it was rejected, for staff.
+  note        String?      @db.VarChar(500)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  customer  Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  moderator StaffUser? @relation(fields: [moderatorId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, customerId])
+  @@index([status, createdAt])
+  @@index([productId, status])
+  @@map("product_reviews")
+}
+
+enum EnquiryKind {
+  CONTACT
+  PRODUCT
+  FEEDBACK
+}
+
+/// What someone sent through a form in the store. Phase 6 turns these into leads.
+model Enquiry {
+  id              BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String      @unique @default(uuid()) @map("public_id") @db.Char(36)
+  kind            EnquiryKind
+  name            String      @db.VarChar(120)
+  email           String      @db.VarChar(254)
+  phone           String?     @db.VarChar(16)
+  message         String      @db.VarChar(3000)
+  productId       BigInt?     @map("product_id") @db.UnsignedBigInt
+  assignedStaffId BigInt?     @map("assigned_staff_id") @db.UnsignedBigInt
+  answeredAt      DateTime?   @map("answered_at") @db.DateTime(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  product       Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  assignedStaff StaffUser? @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+
+  @@index([answeredAt, createdAt])
+  @@index([email])
+  @@map("enquiries")
 }

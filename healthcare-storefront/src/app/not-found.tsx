@@ -1,13 +1,13 @@
-import Link from "next/link";
+import { SearchBox } from "@/components/catalogue/search-box";
+import { TextLink } from "@/components/text-link";
 
 export default function NotFound() {
   return (
-    <section className="py-16">
+    <section className="space-y-6 py-16">
       <h1 className="text-3xl font-extrabold">This page does not exist</h1>
-      <p className="mt-3 text-muted">The address may be wrong, or the page may have moved.</p>
-      <Link href="/" className="mt-6 inline-block font-semibold text-accent-text underline">
-        Go to the homepage
-      </Link>
+      <p className="text-muted">The address may be wrong, or the page may have moved. Try a search instead.</p>
+      <SearchBox className="max-w-md" />
+      <p className="flex flex-wrap gap-6"><TextLink href="/products">See all products</TextLink><TextLink href="/">Go to the homepage</TextLink></p>
     </section>
   );
 }

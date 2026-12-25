@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import { signUp } from "@/app/newsletter/actions";
 import type { components } from "@/lib/api/schema";
 import { api } from "@/lib/api/server";
+import { loadCategories } from "@/lib/catalogue-public";
 import { loadLayout, type PageContent } from "@/lib/content";
 import { formatDate } from "@/lib/labels";
+import { EnquiryForm } from "./enquiry-form";
 import { FormattedText } from "./formatted-text";
 import { Picture } from "./picture";
+import { ProductGrid } from "./product-card";
 import { ActionForm, FormCheckbox, FormField } from "./ui/action-form";
 
 type Block = components["schemas"]["ContentBlock"];
@@ -16,21 +19,49 @@ const linkButton = "inline-flex min-h-11 items-center rounded-xl bg-accent px-5 
 const Title = ({ children }: { children: ReactNode }) => children && <h2 className="text-2xl font-extrabold tracking-tight">{children}</h2>;
 const ButtonLink = ({ linkLabel, href }: { linkLabel: string | null; href: string | null }) => linkLabel && href && <Link href={href} className={linkButton}>{linkLabel}</Link>;
 
+type HeadingLevel = "h2" | "h3";
+/** Cards come one level below the title of their section, if it has one. */
+const below = (title: string | null): HeadingLevel => (title ? "h3" : "h2");
+
+export function ArticleList({ articles, heading: Heading = "h3" }: { articles: components["schemas"]["ArticleSummary"][]; heading?: HeadingLevel }) {
+  return (
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {articles.map((article) => (
+        <li key={article.slug} className="relative space-y-3 rounded-2xl border border-line bg-surface p-5 hover:border-control">
+          {article.cover && <Picture image={article.cover} />}
+          <Heading className="font-bold"><Link href={article.path} className="after:absolute after:inset-0 after:rounded-2xl">{article.title}</Link></Heading>
+          {article.excerpt && <p className="text-muted">{article.excerpt}</p>}
+          <p className="text-sm text-muted">{formatDate(article.publishedAt)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function Articles({ title, count }: { title: string | null; count: number }) {
   const { data } = await api.GET("/v1/store/content/articles", { params: { query: { pageSize: count } } });
   if (!data?.data.length) return null;
+  return <section className="space-y-5"><Title>{title}</Title><ArticleList articles={data.data} heading={below(title)} /></section>;
+}
+
+/** Visitors see nothing in place of an empty section. Staff looking at a preview are told why. */
+const Nothing = ({ preview, children }: { preview: boolean; children: string }) => preview && <p className="rounded-2xl border border-dashed border-control p-5 text-muted">{children}</p>;
+
+async function Products({ title, productIds, preview }: { title: string | null; productIds: string[]; preview: boolean }) {
+  const { data } = await api.GET("/v1/store/products", { params: { query: { ids: productIds.join(","), pageSize: productIds.length } } });
+  if (!data?.data.length) return <Nothing preview={preview}>None of the chosen products is on sale, so visitors see nothing here.</Nothing>;
+  return <section className="space-y-5"><Title>{title}</Title><ProductGrid products={data.data} heading={below(title)} /></section>;
+}
+
+async function Categories({ title, categoryIds, preview }: { title: string | null; categoryIds: string[]; preview: boolean }) {
+  const all = await loadCategories();
+  const chosen = categoryIds.flatMap((id) => all.find((row) => row.id === id) ?? []);
+  if (!chosen.length) return <Nothing preview={preview}>None of the chosen categories is in use, so visitors see nothing here.</Nothing>;
   return (
     <section className="space-y-5">
       <Title>{title}</Title>
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {data.data.map((article) => (
-          <li key={article.slug} className="relative space-y-3 rounded-2xl border border-line bg-surface p-5 hover:border-control">
-            {article.cover && <Picture image={article.cover} />}
-            <h3 className="font-bold"><Link href={article.path} className="after:absolute after:inset-0 after:rounded-2xl">{article.title}</Link></h3>
-            {article.excerpt && <p className="text-muted">{article.excerpt}</p>}
-            <p className="text-sm text-muted">{formatDate(article.publishedAt)}</p>
-          </li>
-        ))}
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {chosen.map(({ id, slug, name }) => <li key={id}><Link href={`/categories/${slug}`} className="flex h-full min-h-20 items-center rounded-2xl border border-line bg-surface p-4 text-lg font-bold break-words hover:border-control">{name}</Link></li>)}
       </ul>
     </section>
   );
@@ -109,10 +140,18 @@ function BlockView({ block, preview }: { block: Block; preview: boolean }) {
           <ActionForm action={signUp} submitLabel="Sign up"><FormField label="Email" name="email" type="email" required autoComplete="email" /><FormCheckbox name="consent" required label="Send me the Healtheasy newsletter. I can stop it at any time." /></ActionForm>
         </section>
       );
+    case "enquiry":
+      return (
+        <section className={`space-y-4 rounded-2xl border border-line bg-surface p-5 ${READING}`}>
+          <Title>{block.title}</Title>
+          {block.text && <p className="text-muted">{block.text}</p>}
+          <EnquiryForm kind={block.kind} />
+        </section>
+      );
     case "products":
+      return <Products {...block} preview={preview} />;
     case "categories":
-      // These need the product pages, which come with the store in Phase 4.
-      return preview && <p className="rounded-2xl border border-dashed border-control p-5 text-muted">Your chosen {block.type} appear here once the product pages are open.</p>;
+      return <Categories {...block} preview={preview} />;
   }
 }
 

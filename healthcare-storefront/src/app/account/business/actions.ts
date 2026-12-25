@@ -1,7 +1,7 @@
 "use server";
 
 import { change } from "@/lib/api/change";
-import { submit, textFrom, type FormState } from "@/lib/api/form";
+import { textFrom, type FormState } from "@/lib/api/form";
 import { api } from "@/lib/api/server";
 import type { Application } from "@/lib/labels";
 
@@ -40,12 +40,20 @@ export async function uploadDocument(id: string, _state: FormState, form: FormDa
   );
 }
 
+export async function deleteDocument(id: string, documentId: string, _state: FormState, form: FormData): Promise<FormState> {
+  return change(form, () => api.DELETE("/v1/store/business-applications/{id}/documents/{documentId}", { params: { path: { id, documentId } } }), "Document deleted.");
+}
+
 export async function inviteMember(id: string, _state: FormState, form: FormData): Promise<FormState> {
-  return submit(
+  return change(
     form,
     () => api.POST("/v1/store/business-applications/{id}/members", { params: { path: { id } }, body: { email: textFrom(form, "email") } }),
     "If this email has a Healtheasy account, the person can now accept. Otherwise ask them to register, then invite them again.",
   );
+}
+
+export async function cancelInvitation(id: string, invitationId: string, _state: FormState, form: FormData): Promise<FormState> {
+  return change(form, () => api.DELETE("/v1/store/business-applications/{id}/invitations/{invitationId}", { params: { path: { id, invitationId } } }), "Invitation cancelled.");
 }
 
 export async function removeMember(id: string, memberId: string, _state: FormState, form: FormData): Promise<FormState> {

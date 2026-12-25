@@ -15,7 +15,7 @@ type BlockEditorProps = { blocks: Block[]; images: PickerImage[]; products: Opti
 
 const NAMES: Record<Type, string> = {
   heading: "Heading", text: "Text", list: "List", image: "Image", quote: "Quote", callout: "Highlighted box", hero: "Large opening section", products: "Chosen products",
-  categories: "Chosen categories", banners: "Banners", articles: "Latest articles", faqs: "Questions and answers", newsletter: "Newsletter sign-up",
+  categories: "Chosen categories", banners: "Banners", articles: "Latest articles", faqs: "Questions and answers", newsletter: "Newsletter sign-up", enquiry: "Contact form",
 };
 const EMPTY: { [K in Type]: Extract<Block, { type: K }> } = {
   heading: { type: "heading", text: "", level: 2 },
@@ -31,6 +31,7 @@ const EMPTY: { [K in Type]: Extract<Block, { type: K }> } = {
   articles: { type: "articles", title: null, count: 3 },
   faqs: { type: "faqs", title: null, topic: null },
   newsletter: { type: "newsletter", title: null, text: null },
+  enquiry: { type: "enquiry", title: null, text: null, kind: "CONTACT" },
 };
 const FORMATTING = "Write **two stars** around bold words, and links as [words](/page).";
 const iconButton = "inline-flex size-11 items-center justify-center rounded-xl border border-control bg-surface hover:bg-raised disabled:opacity-40";
@@ -94,6 +95,14 @@ function BlockFields({ block, change, errorAt, images, products, categories }: F
       return <>{text("title", "Title", block.title, { optional: true })}{text("topic", "Only this topic", block.topic, { optional: true })}</>;
     case "newsletter":
       return <>{text("title", "Title", block.title, { optional: true })}{text("text", "Text", block.text, { optional: true })}</>;
+    case "enquiry":
+      return (
+        <>
+          {text("title", "Title", block.title, { optional: true })}
+          {text("text", "Text", block.text, { optional: true })}
+          <SelectField label="Used for" required value={block.kind} onChange={(event) => change({ kind: event.target.value })} options={[{ value: "CONTACT", label: "Questions" }, { value: "FEEDBACK", label: "Feedback" }]} />
+        </>
+      );
   }
 }
 

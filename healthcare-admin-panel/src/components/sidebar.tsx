@@ -1,4 +1,4 @@
-import { Boxes, Building2, FileText, Image, IndianRupee, LayoutDashboard, LogOut, Package, Percent, Settings, ShieldCheck, Tags, UserLock, Users } from "lucide-react";
+import { Boxes, Building2, FileText, Image, IndianRupee, LayoutDashboard, LogOut, MessageSquare, Package, Percent, Settings, ShieldCheck, Star, Tags, UserLock, Users } from "lucide-react";
 import Link from "next/link";
 import { logOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -14,6 +14,8 @@ const items = [
   { href: "/tax-rates", label: "Tax rates", icon: Percent, permission: "tax:read" },
   { href: "/content", label: "Website content", icon: FileText, permission: "cms:read" },
   { href: "/media", label: "Media library", icon: Image, permission: "cms:read" },
+  { href: "/enquiries", label: "Enquiries", icon: MessageSquare, permission: "leads:read" },
+  { href: "/reviews", label: "Reviews", icon: Star, permission: "reviews:read" },
   { href: "/organisations", label: "Business accounts", icon: Building2, permission: "organisations:read" },
   { href: "/employees", label: "Employees", icon: Users, permission: "employees:read" },
   { href: "/roles", label: "Permissions", icon: ShieldCheck, permission: "roles:read" },

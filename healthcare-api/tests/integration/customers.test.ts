@@ -201,6 +201,128 @@ describe("profile and phone", () => {
   });
 });
 
+describe("changing the email address", () => {
+  const EMAIL = "/v1/store/account/email";
+  type Customer = Awaited<ReturnType<typeof harness.createCustomer>>;
+  const ask = (customer: Customer, address: string, extra = {}) => customer.client.post(EMAIL, { newEmail: address, currentPassword: PASSWORD, ...extra });
+  const confirm = (token: string, password = PASSWORD, client = harness.client("customer")) => client.post(`${EMAIL}/confirm`, { token, password });
+  const emailOf = async ({ id }: Customer) => (await db.customer.findUniqueOrThrow({ where: { id } })).email;
+  const messagesTo = (address: string) => harness.emails.filter(({ to }) => to === address);
+
+  it("changes only when the new address is confirmed with the password, and then ends every other session", async () => {
+    const customer = await harness.createCustomer();
+    const address = newEmail();
+    await harness.client("customer").post("/v1/store/auth/forgot-password", { email: customer.email });
+    const resetToken = linkToken(harness.lastEmailTo(customer.email));
+
+    const enquiry = await db.enquiry.create({ data: { kind: "CONTACT", name: "Asha", email: customer.email, message: "Hello" } });
+
+    expect((await ask(customer, `  ${address.toUpperCase()} `)).status).toBe(202);
+    expect(await emailOf(customer)).toBe(customer.email);
+    const notice = harness.lastEmailTo(customer.email)!;
+    expect(notice.subject).toContain("change your Healtheasy email");
+    expect(notice.text).not.toMatch(/https?:|token/);
+
+    const token = linkToken(harness.lastEmailTo(address));
+    // The link alone is not enough, so a mistyped address cannot give the account away.
+    expect((await confirm(token, "wrong password")).status).toBe(401);
+    expect(await emailOf(customer)).toBe(customer.email);
+
+    const client = harness.client("customer");
+    expect((await confirm(token, PASSWORD, client)).body).toEqual({ stage: "complete" });
+    expect((await client.get("/v1/store/account")).body.email).toBe(address);
+    expect((await customer.client.get("/v1/store/account")).status).toBe(401);
+    expect(harness.lastEmailTo(customer.email)?.subject).toBe("Your Healtheasy email has changed");
+    expect((await db.enquiry.findUniqueOrThrow({ where: { id: enquiry.id } })).email).toBe(address);
+
+    // Nothing sent to the old address works any more.
+    expect((await confirm(token)).status).toBe(400);
+    expect((await client.post("/v1/store/auth/reset-password", { token: resetToken, password: "a brand new password" })).status).toBe(400);
+    expect((await client.post("/v1/store/auth/login", { email: customer.email, password: PASSWORD })).status).toBe(401);
+    expect((await client.post("/v1/store/auth/login", { email: address, password: PASSWORD })).status).toBe(200);
+
+    const entries = (await harness.audit(customer.publicId)).filter(({ action }) => action.startsWith("customer.email_change"));
+    expect(entries.map(({ action }) => action)).toEqual(["customer.email_change_requested", "customer.email_changed"]);
+    const saved = JSON.stringify(entries.map(({ changes }) => changes));
+    expect(saved).not.toContain(address);
+    expect(saved).not.toContain(customer.email);
+  });
+
+  it("needs the current password, and a code when two-factor login is on", async () => {
+    const customer = await harness.createCustomer();
+    const address = newEmail();
+    const refused = await ask(customer, address, { currentPassword: "wrong" });
+    expect([refused.status, refused.body.error.fields[0].path]).toEqual([400, "currentPassword"]);
+    expect((await ask(customer, customer.email)).body.error.fields[0].path).toBe("newEmail");
+    expect((await harness.client("customer").post(EMAIL, { newEmail: address, currentPassword: PASSWORD })).status).toBe(401);
+
+    const { secret } = (await customer.client.post("/v1/store/account/two-factor", { password: PASSWORD })).body;
+    await customer.client.post("/v1/store/account/two-factor/confirm", { code: harness.codeFor(secret) });
+    expect((await ask(customer, address)).body.error.fields[0].path).toBe("code");
+    expect((await ask(customer, address, { code: "000000" })).status).toBe(400);
+    expect(messagesTo(address)).toHaveLength(0);
+    expect((await ask(customer, address, { code: harness.codeFor(secret, 1) })).status).toBe(202);
+    expect((await confirm(linkToken(harness.lastEmailTo(address)))).body).toEqual({ stage: "two_factor" });
+  });
+
+  it("never tells the caller that an address belongs to someone else", async () => {
+    const [customer, other] = [await harness.createCustomer(), await harness.createCustomer()];
+    const mine = newEmail();
+    const free = await ask(customer, mine);
+    const mineToken = linkToken(harness.lastEmailTo(mine));
+    const taken = await ask(customer, other.email);
+    expect([taken.status, taken.text]).toEqual([free.status, free.text]);
+    // The owner of the old address sees the same notice twice, and the earlier link stops working either way.
+    const notices = messagesTo(customer.email);
+    expect(notices).toHaveLength(2);
+    expect(notices[1]).toEqual(notices[0]);
+    expect((await confirm(mineToken)).status).toBe(400);
+    expect(messagesTo(other.email)).toHaveLength(1);
+    expect(linkToken(harness.lastEmailTo(other.email))).toBe("");
+    expect(await emailOf(other)).toBe(other.email);
+  });
+
+  it("refuses links that are old, replaced or made for something else", async () => {
+    const customer = await harness.createCustomer();
+    const [first, second] = [newEmail(), newEmail()];
+    await ask(customer, first);
+    await ask(customer, second);
+    expect((await confirm(linkToken(harness.lastEmailTo(first)))).status).toBe(400);
+
+    await harness.client("customer").post("/v1/store/auth/forgot-password", { email: customer.email });
+    expect((await confirm(linkToken(harness.lastEmailTo(customer.email)))).status).toBe(400);
+
+    const token = linkToken(harness.lastEmailTo(second));
+    expect((await harness.client("customer").post("/v1/store/auth/reset-password", { token, password: "a brand new password" })).status).toBe(400);
+    expect((await harness.client("customer").post("/v1/store/auth/verify", { token, password: PASSWORD })).status).toBe(400);
+    await db.verificationToken.updateMany({ where: { ownerId: customer.id, target: second }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await confirm(token)).status).toBe(400);
+    expect(await emailOf(customer)).toBe(customer.email);
+  });
+
+  it("lets only one of two people have the same new address, and one link work once", async () => {
+    const [one, two] = [await harness.createCustomer(), await harness.createCustomer()];
+    const address = newEmail();
+    await ask(one, address);
+    const oneToken = linkToken(harness.lastEmailTo(address));
+    await ask(two, address);
+    const twoToken = linkToken(harness.lastEmailTo(address));
+    const results = await Promise.all([confirm(oneToken), confirm(oneToken), confirm(twoToken), confirm(twoToken)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 400, 400, 400]);
+    expect(await db.customer.count({ where: { email: address } })).toBe(1);
+    const [loser] = [one, two].filter((_, index) => results.slice(index * 2, index * 2 + 2).every(({ status }) => status === 400));
+    expect(await emailOf(loser!)).toBe(loser!.email);
+    expect((await loser!.client.get("/v1/store/account")).status).toBe(200);
+  });
+
+  it("limits how many messages one person can cause", async () => {
+    const customer = await harness.createCustomer();
+    const statuses = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) statuses.push((await ask(customer, newEmail())).status);
+    expect(statuses).toEqual([202, 202, 202, 202, 202, 429]);
+  });
+});
+
 describe("sessions", () => {
   it("lists devices and ends only the customer's own", async () => {
     const customer = await harness.createCustomer();

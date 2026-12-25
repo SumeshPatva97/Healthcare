@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Private files. The S3 adapter arrives with hosting; this one is the test adapter. */
 export type DocumentStore = {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
+  delete(key: string): Promise<void>;
 };
 
 export function createLocalDocumentStore(folder: string): DocumentStore {
@@ -18,6 +19,7 @@ export function createLocalDocumentStore(folder: string): DocumentStore {
       await writeFile(path(key), data, { flag: "wx" });
     },
     get: (key) => readFile(path(key)),
+    delete: (key) => rm(path(key), { force: true }),
   };
 }
 

@@ -13,6 +13,9 @@ import { siteRoutes } from "../modules/cms/site-routes.js";
 import { contentRoutes } from "../modules/cms/store-routes.js";
 import { customerAccountRoutes } from "../modules/customers/account-routes.js";
 import { customerAuthRoutes } from "../modules/customers/auth-routes.js";
+import { deliveryRoutes } from "../modules/delivery/store-routes.js";
+import { enquiryAdminRoutes } from "../modules/enquiries/admin-routes.js";
+import { enquiryStoreRoutes } from "../modules/enquiries/store-routes.js";
 import { healthRoutes } from "../modules/health/routes.js";
 import { mediaRoutes } from "../modules/media/routes.js";
 import { organisationAdminRoutes } from "../modules/organisations/admin-routes.js";
@@ -21,11 +24,14 @@ import { pricingRoutes } from "../modules/pricing/routes.js";
 import { taxRoutes } from "../modules/pricing/tax-routes.js";
 import { privacyAdminRoutes } from "../modules/privacy/admin-routes.js";
 import { privacyStoreRoutes } from "../modules/privacy/store-routes.js";
+import { reviewAdminRoutes } from "../modules/reviews/admin-routes.js";
+import { reviewStoreRoutes } from "../modules/reviews/store-routes.js";
 import { settingsRoutes } from "../modules/settings/routes.js";
 import { staffAuthRoutes } from "../modules/staff/auth-routes.js";
 import { employeeRoutes } from "../modules/staff/employee-routes.js";
 import { roleRoutes } from "../modules/staff/role-routes.js";
 import { stockRoutes } from "../modules/stock/routes.js";
+import { wishlistRoutes } from "../modules/wishlist/store-routes.js";
 import { errorHandler, notFound } from "./error-handler.js";
 import { createGuard } from "./guard.js";
 import { buildRouter, type RouteDefinition } from "./routes.js";
@@ -39,6 +45,10 @@ export function allRoutes(services: Services): RouteDefinition[] {
     privacyStoreRoutes,
     storeCatalogueRoutes,
     contentRoutes,
+    wishlistRoutes,
+    reviewStoreRoutes,
+    enquiryStoreRoutes,
+    deliveryRoutes,
     staffAuthRoutes,
     employeeRoutes,
     roleRoutes,
@@ -54,6 +64,8 @@ export function allRoutes(services: Services): RouteDefinition[] {
     pageRoutes,
     siteRoutes,
     settingsRoutes,
+    reviewAdminRoutes,
+    enquiryAdminRoutes,
   ].flatMap((routes) => routes(services));
 }
 

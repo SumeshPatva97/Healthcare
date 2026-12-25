@@ -1,3 +1,4 @@
+import { randomToken, sha256 } from "../../lib/crypto.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import type { Actor, RequestMeta } from "../audit/audit.js";
@@ -37,4 +38,35 @@ export function sendVerificationLink({ background, rateLimiter, db, messenger, c
       text: `Open this link within 24 hours to confirm your email. You will need the password you chose:\n${config.storefrontOrigin}/verify-email?token=${token}\n\nIf you did not create this account, ignore this email.`,
     });
   });
+}
+
+const CHANGE_EMAIL = "change-email";
+const CHANGE_EMAIL_MS = 24 * 60 * 60_000;
+
+/** Creates a single-use link token for a new address. Earlier links of this customer stop working. */
+export async function issueEmailChange(tx: Transaction, ownerId: bigint, target: string): Promise<string> {
+  await lockCustomer(tx, ownerId);
+  await tx.verificationToken.updateMany({ where: { ownerId, purpose: CHANGE_EMAIL, usedAt: null }, data: { usedAt: new Date() } });
+  const token = randomToken();
+  await tx.verificationToken.create({
+    data: { ownerId, purpose: CHANGE_EMAIL, target, tokenHash: sha256(token), expiresAt: new Date(Date.now() + CHANGE_EMAIL_MS) },
+  });
+  return token;
+}
+
+/** The open request behind a link, or null. */
+export async function findEmailChange(db: Transaction, token: string) {
+  const row = await db.verificationToken.findFirst({
+    where: { tokenHash: sha256(token), purpose: CHANGE_EMAIL, usedAt: null, expiresAt: { gt: new Date() }, owner: { status: "ACTIVE" } },
+    include: { owner: true },
+  });
+  return row?.target ? { id: row.id, owner: row.owner, target: row.target } : null;
+}
+
+/** Uses up the link, and any other emailed link, because those went to the old address. Returns false when it was already used. */
+export async function closeEmailChange(tx: Transaction, { id, owner }: { id: bigint; owner: { id: bigint } }): Promise<boolean> {
+  const usedAt = new Date();
+  const claimed = await tx.verificationToken.updateMany({ where: { id, usedAt: null }, data: { usedAt } });
+  await tx.verificationToken.updateMany({ where: { ownerId: owner.id, purpose: { in: ["password-reset", "verify-email"] }, usedAt: null }, data: { usedAt } });
+  return claimed.count === 1;
 }

@@ -13,6 +13,8 @@ export const phone = z
   .refine((value) => /^(?:\+?91|0)?[6-9]\d{9}$/.test(value), "Enter a 10-digit Indian mobile number.")
   .transform((value) => `+91${value.slice(-10)}`);
 
+export const pincode = z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code.");
+
 const password = (minimum: number) =>
   z.string().min(minimum, `Use at least ${minimum} characters.`).max(128, "Use 128 characters or fewer.");
 export const staffPassword = password(12);

@@ -1,13 +1,18 @@
-import { listOf, orNull, pageOf, pageQuery, publicId, slug } from "../../http/fields.js";
+import { dateTime, listOf, orNull, pageQuery, publicId, slug } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
-import { Prisma } from "../../generated/prisma/client.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { found } from "../access/actor.js";
+import { pagePath } from "../cms/pages.js";
 import type { CustomerPrincipal } from "../customers/principal.js";
 import { imageView, showImage } from "../media/routes.js";
-import { loadPrices, type VariantPrice } from "../pricing/prices.js";
+import { loadPrices, type Buyer, type VariantPrice } from "../pricing/prices.js";
+import { loadRatings } from "../reviews/ratings.js";
 import { sellableUnits } from "../stock/stock.js";
+import { countChoices, findMatches, findProducts, loadBuyerLists, type ProductSearch } from "./store-search.js";
+
+export { searchTerms } from "./store-search.js";
 
 const priceView = z
   .object({
@@ -23,8 +28,9 @@ const priceView = z
   })
   .openapi("StorePrice");
 const availability = z.enum(["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"]);
+const rating = z.object({ average: z.number(), count: z.number() }).nullable();
 const cardView = z
-  .object({ id: publicId, name: z.string(), slug: z.string(), brand: z.string(), herbal: z.boolean(), summary: z.string().nullable(), image: orNull(imageView), variantCount: z.number(), from: priceView, availability })
+  .object({ id: publicId, name: z.string(), slug: z.string(), brand: z.string(), herbal: z.boolean(), summary: z.string().nullable(), image: orNull(imageView), netQuantity: z.string(), variantCount: z.number(), from: priceView, availability, rating })
   .openapi("ProductCard");
 const text = z.string().nullable();
 const productView = z
@@ -44,6 +50,7 @@ const productView = z
     }),
     nutrients: z.array(z.object({ name: z.string(), per100: text, perServing: text })),
     ingredients: z.array(z.object({ name: z.string(), quantity: text })),
+    rating,
     variants: z.array(
       z.object({
         id: publicId, sku: z.string(), name: z.string(), netQuantity: z.string(), price: priceView, availability,
@@ -54,6 +61,18 @@ const productView = z
   .openapi("StoreProduct");
 const categoryView = z.object({ id: publicId, name: z.string(), slug: z.string(), parentId: publicId.nullable() }).openapi("StoreCategory");
 
+const choice = z.object({ value: z.string(), name: z.string(), count: z.number() });
+const filtersView = z
+  .object({ brands: z.array(choice), classifications: z.array(choice), countries: z.array(choice), categories: z.array(choice), inStock: z.number() })
+  .openapi("ProductFilters");
+const filterQuery = {
+  category: slug.optional(),
+  brand: slug.optional(),
+  classification: z.string().max(40).optional(),
+  country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  inStock: z.enum(["true", "false"]).optional(),
+};
+
 const showPrice = ({ breaks, ...price }: VariantPrice) => {
   // The price for the smallest quantity this buyer can order.
   const first = breaks.findLast(({ minQuantity }) => minQuantity <= price.minQuantity) ?? breaks[0]!;
@@ -61,30 +80,30 @@ const showPrice = ({ breaks, ...price }: VariantPrice) => {
 };
 const showAvailability = (units: number, low: number) => (units <= 0 ? ("OUT_OF_STOCK" as const) : units <= low ? ("LOW_STOCK" as const) : ("IN_STOCK" as const));
 
-const liveVariants = {
-  where: { archivedAt: null },
-  orderBy: [{ position: "asc" }, { id: "asc" }],
-  include: { attributeValues: { include: { value: { include: { attribute: true } } } } },
-} satisfies Prisma.Product$variantsArgs;
+const liveVariants = { where: { archivedAt: null }, orderBy: [{ position: "asc" }, { id: "asc" }] } satisfies Prisma.Product$variantsArgs;
 const cardInclude = { regulatoryClass: true, media: { include: { asset: true }, orderBy: { position: "asc" }, take: 1 }, variants: liveVariants } satisfies Prisma.ProductInclude;
 
-/** Words MySQL leaves out of its search index. Asking for one of them would find nothing. */
-const IGNORED = new Set("a about an are as at be by com de en for from how i in is it la of on or that the this to was what when where who will with und www".split(" "));
-
-/** Every word must match, and the last letters may be missing. */
-export function searchTerms(value: string): string {
-  const words = value.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-  return words.filter((word) => word.length >= 3 && !IGNORED.has(word)).slice(0, 8).map((word) => `+${word}*`).join(" ");
-}
-
-async function searchProducts(tx: Transaction, q: string): Promise<bigint[]> {
-  const terms = searchTerms(q);
-  const rows = terms
-    ? await tx.$queryRaw<{ id: bigint }[]>`
-        SELECT id FROM products WHERE status = 'PUBLISHED' AND MATCH(name, brand_name, search_keywords) AGAINST (${terms} IN BOOLEAN MODE)
-        ORDER BY MATCH(name, brand_name, search_keywords) AGAINST (${terms} IN BOOLEAN MODE) DESC, id LIMIT 500`
-    : await tx.product.findMany({ where: { status: "PUBLISHED", name: { contains: q } }, select: { id: true }, take: 500 });
-  return rows.map(({ id }) => BigInt(id));
+/** Products as cards, in the order of the IDs, with prices for this buyer. */
+export async function loadCards(tx: Transaction, buyer: Buyer, ids: bigint[]) {
+  const products = await tx.product.findMany({ where: { id: { in: ids }, status: "PUBLISHED" }, include: cardInclude });
+  const variantIds = products.flatMap(({ variants }) => variants.map(({ id }) => id));
+  const [prices, units, ratings] = await Promise.all([loadPrices(tx, buyer, variantIds), sellableUnits(tx, variantIds), loadRatings(tx, ids)]);
+  const byId = new Map(products.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    const offers = (row?.variants ?? []).flatMap((variant) => {
+      const price = prices.get(variant.id);
+      return price ? [{ variant, price: showPrice(price), state: showAvailability(units.get(variant.id) ?? 0, variant.lowStockLevel) }] : [];
+    });
+    const [cheapest] = offers.toSorted((a, b) => a.price.pricePaise - b.price.pricePaise);
+    if (!row || !cheapest) return [];
+    return [{
+      id: row.publicId, name: row.name, slug: row.slug, brand: row.brandName, herbal: row.regulatoryClass.herbal, summary: row.summary,
+      image: row.media[0] ? showImage(row.media[0].asset) : null, netQuantity: cheapest.variant.netQuantity, variantCount: offers.length, from: cheapest.price,
+      availability: (["IN_STOCK", "LOW_STOCK"] as const).find((state) => offers.some((offer) => offer.state === state)) ?? ("OUT_OF_STOCK" as const),
+      rating: ratings.get(id) ?? null,
+    }];
+  });
 }
 
 export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
@@ -100,6 +119,18 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
   }
 
   const buyerOf = (customer: CustomerPrincipal | null) => ({ business: customer?.business ?? null });
+
+  type Filters = z.output<z.ZodObject<typeof filterQuery>> & { q?: string | undefined; ids?: string[] | undefined };
+  async function searchOf(buyer: Buyer, { q, ids, category, inStock, ...rest }: Filters): Promise<ProductSearch> {
+    const [lists, categoryIds, found, picked] = await Promise.all([
+      loadBuyerLists(db, buyer),
+      category ? categoryTree(category) : undefined,
+      q ? findMatches(db, q) : undefined,
+      ids && db.product.findMany({ where: { publicId: { in: ids } }, select: { id: true, publicId: true } }),
+    ]);
+    const chosen = picked && ids?.flatMap((id) => picked.find(({ publicId: own }) => own === id)?.id ?? []);
+    return { ...rest, lists, categoryIds, matches: found && chosen ? found.filter((id) => chosen.includes(id)) : (found ?? chosen), inStock: inStock === "true" };
+  }
 
   return [
     defineRoute({
@@ -120,62 +151,28 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       access,
       query: z.object({
         ...pageQuery,
-        category: slug.optional(),
-        brand: slug.optional(),
-        classification: z.string().max(40).optional(),
-        country: z.string().regex(/^[A-Z]{2}$/).optional(),
+        ...filterQuery,
         /** Comma-separated product IDs, for a hand-picked section. */
         ids: z.string().transform((value) => value.split(",")).pipe(z.array(publicId).max(24)).optional(),
-        sort: z.enum(["relevance", "newest", "name"]).default("relevance"),
+        sort: z.enum(["relevance", "newest", "name", "price", "-price"]).default("relevance"),
       }),
       responses: { 200: { description: "Products", schema: listOf(cardView) } },
       async handler({ customer, query }) {
-        const { q, category, brand, classification, country, ids, sort, page, pageSize } = query;
-        const matches = q ? await searchProducts(db, q) : null;
-        const priced: Prisma.ProductVariantWhereInput = { archivedAt: null, prices: { some: { priceList: { defaultFor: "RETAIL" } } } };
-        const where: Prisma.ProductWhereInput = {
-          status: "PUBLISHED",
-          variants: { some: priced },
-          ...(matches && { id: { in: matches } }),
-          ...(ids && { publicId: { in: ids } }),
-          ...(category && { categories: { some: { categoryId: { in: await categoryTree(category) } } } }),
-          ...(brand && { brand: { slug: brand } }),
-          ...(classification && { regulatoryClass: { key: classification } }),
-          ...(country && { compliance: { countryOfOrigin: country } }),
-        };
-        const orderBy: Prisma.ProductOrderByWithRelationInput[] = sort === "name" ? [{ name: "asc" }, { id: "asc" }] : [{ publishedAt: "desc" }, { id: "desc" }];
-        const total = await db.product.count({ where });
-        let rows;
-        if (sort === "relevance" && (matches || ids)) {
-          // The order of the search, or of the hand-picked list, is kept.
-          const all = await db.product.findMany({ where, select: { id: true, publicId: true } });
-          const place = new Map(matches ? matches.map((id, index) => [String(id), index]) : ids!.map((id, index) => [id, index]));
-          const at = (row: { id: bigint; publicId: string }) => place.get(matches ? String(row.id) : row.publicId) ?? 0;
-          const wanted = all.sort((a, b) => at(a) - at(b)).slice((page - 1) * pageSize, page * pageSize).map(({ id }) => id);
-          const found = await db.product.findMany({ where: { id: { in: wanted } }, include: cardInclude });
-          rows = wanted.flatMap((id) => found.filter((row) => row.id === id));
-        } else rows = await db.product.findMany({ where, include: cardInclude, orderBy, ...pageOf(query) });
-
-        const variantIds = rows.flatMap(({ variants }) => variants.map(({ id }) => id));
-        const [prices, units] = await Promise.all([loadPrices(db, buyerOf(customer), variantIds), sellableUnits(db, variantIds)]);
-        return {
-          data: rows.flatMap((row) => {
-            const offers = row.variants.flatMap((variant) => {
-              const price = prices.get(variant.id);
-              return price ? [{ variant, price: showPrice(price) }] : [];
-            });
-            const cheapest = offers.reduce<(typeof offers)[number] | null>((best, offer) => (!best || offer.price.pricePaise < best.price.pricePaise ? offer : best), null);
-            if (!cheapest) return [];
-            const states = offers.map(({ variant }) => showAvailability(units.get(variant.id) ?? 0, variant.lowStockLevel));
-            return [{
-              id: row.publicId, name: row.name, slug: row.slug, brand: row.brandName, herbal: row.regulatoryClass.herbal, summary: row.summary,
-              image: row.media[0] ? showImage(row.media[0].asset) : null, variantCount: offers.length, from: cheapest.price,
-              availability: states.includes("IN_STOCK") ? ("IN_STOCK" as const) : states.includes("LOW_STOCK") ? ("LOW_STOCK" as const) : ("OUT_OF_STOCK" as const),
-            }];
-          }),
-          meta: { page, pageSize, total },
-        };
+        const { page, pageSize } = query;
+        const buyer = buyerOf(customer);
+        const { ids, total } = await findProducts(db, await searchOf(buyer, query), query);
+        return { data: await loadCards(db, buyer, ids), meta: { page, pageSize, total } };
       },
+    }),
+    // Not below /products/, where a product with the same address would hide it.
+    defineRoute({
+      method: "get",
+      path: "/v1/store/product-filters",
+      summary: "Filter choices among the matching products, with counts",
+      access,
+      query: z.object({ q: pageQuery.q, ...filterQuery }),
+      responses: { 200: { description: "Each count keeps the other filters", schema: filtersView } },
+      handler: async ({ customer, query }) => countChoices(db, await searchOf(buyerOf(customer), query)),
     }),
     defineRoute({
       method: "get",
@@ -189,7 +186,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
           await db.product.findFirst({
             where: { slug: params.slug, status: "PUBLISHED" },
             include: {
-              brand: true, regulatoryClass: true, compliance: true, variants: liveVariants,
+              brand: true, regulatoryClass: true, compliance: true, variants: { ...liveVariants, include: { attributeValues: { include: { value: { include: { attribute: true } } } } } },
               categories: { where: { category: { archivedAt: null } }, include: { category: true } },
               media: { include: { asset: true }, orderBy: { position: "asc" } },
               nutrients: { orderBy: { position: "asc" } },
@@ -199,7 +196,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
           "product",
         );
         const variantIds = row.variants.map(({ id }) => id);
-        const [prices, units] = await Promise.all([loadPrices(db, buyerOf(customer), variantIds), sellableUnits(db, variantIds)]);
+        const [prices, units, ratings] = await Promise.all([loadPrices(db, buyerOf(customer), variantIds), sellableUnits(db, variantIds), loadRatings(db, [row.id])]);
         const variants = row.variants.flatMap((variant) => {
           const price = prices.get(variant.id);
           if (!price) return [];
@@ -211,8 +208,29 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
         found(variants[0], "product");
         return {
           ...row, id: row.publicId, classification: row.regulatoryClass, categories: row.categories.map(({ category }) => category),
-          images: row.media.map(({ asset }) => showImage(asset)), details: row.compliance, variants,
+          images: row.media.map(({ asset }) => showImage(asset)), details: row.compliance, rating: ratings.get(row.id) ?? null, variants,
         };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/v1/store/sitemap",
+      summary: "Every public address, for search engines",
+      access: { kind: "public" },
+      responses: { 200: { description: "Addresses on the website and when each last changed", schema: z.object({ data: z.array(z.object({ path: z.string(), changedAt: dateTime })) }) } },
+      async handler() {
+        const [products, categories, pages] = await Promise.all([
+          // One sitemap file holds at most 50,000 addresses.
+          db.product.findMany({ where: { status: "PUBLISHED", variants: { some: { archivedAt: null, prices: { some: { priceList: { defaultFor: "RETAIL" } } } } } }, select: { slug: true, updatedAt: true }, orderBy: { id: "desc" }, take: 40_000 }),
+          db.category.findMany({ where: { archivedAt: null }, select: { slug: true, updatedAt: true } }),
+          db.page.findMany({ where: { archivedAt: null, publishedVersionId: { not: null } }, select: { kind: true, slug: true, updatedAt: true }, take: 8000 }),
+        ]);
+        const rows = [
+          ...pages.map((row) => ({ path: pagePath(row), row })),
+          ...categories.map((row) => ({ path: `/categories/${row.slug}`, row })),
+          ...products.map((row) => ({ path: `/products/${row.slug}`, row })),
+        ];
+        return { data: rows.map(({ path, row }) => ({ path, changedAt: row.updatedAt.toISOString() })) };
       },
     }),
   ];

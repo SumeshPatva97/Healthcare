@@ -72,7 +72,7 @@ If Redis is unavailable, checkout and stock remain correct because MySQL holds t
 | Public images | Cloudinary | Placeholder image shown. |
 | Private documents | Private S3 storage | Upload can be retried. |
 
-Every adapter has a test version for development. The live environment refuses to start with a test adapter switched on.
+Every adapter has a test version for development. The courier's test version, used for the PIN code check, treats PIN codes that start with 9 as not deliverable. The live environment refuses to start with a test adapter switched on.
 
 ## 7. Storefront performance
 

@@ -32,7 +32,7 @@ describe("every admin route against every role", () => {
       const hasModule = role === "superadmin" || role === "admin" || !name.includes("without");
       const allowed = defaultPermissions(role).includes(permission) && hasModule;
       const { status } = await person.client.send(route.method, path);
-      if (allowed) expect([200, 400, 404], `${name}: ${status}`).toContain(status);
+      if (allowed) expect([200, 400, 404], `${name}: ${status} ${status >= 500 ? h.logs.at(-1) : ""}`).toContain(status);
       else expect(status, name).toBe(403);
     }
   });

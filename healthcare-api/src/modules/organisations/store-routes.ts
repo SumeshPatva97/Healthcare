@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { dateTime, email, idParams, phone, publicId, text } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
@@ -11,6 +12,8 @@ import type { CustomerPrincipal } from "../customers/principal.js";
 import { isValidGstin } from "./gstin.js";
 
 const MAX_DOCUMENTS = 10;
+const MAX_INVITATIONS = 100;
+const INVITATION_MS = 30 * 24 * 60 * 60_000;
 const EDITABLE: OrganisationStatus[] = ["SUBMITTED", "INFO_REQUESTED", "REJECTED"];
 const RESUBMITTABLE: OrganisationStatus[] = ["INFO_REQUESTED", "REJECTED"];
 
@@ -44,7 +47,10 @@ const applicationView = z
 
 const memberView = z.object({ id: publicId, name: z.string(), email: z.string(), role: z.enum(MemberRole), joinedAt: dateTime }).openapi("BusinessMember");
 const invitationView = z.object({ id: publicId, legalName: z.string(), invitedAt: dateTime }).openapi("BusinessInvitation");
+const sentInvitationView = z.object({ id: publicId, email: z.string(), invitedAt: dateTime, expiresAt: dateTime }).openapi("SentInvitation");
 const memberParams = z.object({ id: publicId, memberId: publicId });
+const documentParams = z.object({ id: publicId, documentId: publicId });
+const invitationParams = z.object({ id: publicId, invitationId: publicId });
 
 const showDocument = (row: OrganisationDocument) => ({
   id: row.publicId,
@@ -73,6 +79,22 @@ function showApplication({ role, organisation }: Prisma.OrganisationMemberGetPay
 
 const lockOrganisation = (tx: Transaction, id: bigint) => tx.$queryRaw`SELECT id FROM organisations WHERE id = ${id} FOR UPDATE`;
 
+// Every invited address is noted here, with or without an account behind it. The owner sees these notes, so the
+// list never shows who has an account. When there is one, the membership has the same public ID as the note.
+const INVITATION = "business-invitation";
+const noteKey = (id: string, organisationId: bigint) => `${id}:${organisationId}`;
+const openNotes = (ownerId: bigint, organisationId: bigint) =>
+  ({ ownerId, purpose: INVITATION, usedAt: null, expiresAt: { gt: new Date() }, tokenHash: { endsWith: `:${organisationId}` } }) satisfies Prisma.VerificationTokenWhereInput;
+
+/** Returns false when the invitation was already closed. */
+async function closeNote(tx: Transaction, id: string, organisationId: bigint): Promise<boolean> {
+  const closed = await tx.verificationToken.updateMany({ where: { tokenHash: noteKey(id, organisationId), purpose: INVITATION, usedAt: null }, data: { usedAt: new Date() } });
+  return closed.count === 1;
+}
+
+/** Invitations the invited person can still accept. */
+const openInvitation = () => ({ status: "INVITED", createdAt: { gt: new Date(Date.now() - INVITATION_MS) }, organisation: { status: "APPROVED" } }) satisfies Prisma.OrganisationMemberWhereInput;
+
 /** A person buys for one business at a time, so their prices are never ambiguous. */
 async function assertNoOtherBusiness(tx: Transaction, customerId: bigint, exceptId?: bigint): Promise<void> {
   const other = await tx.organisationMember.findFirst({
@@ -98,28 +120,57 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
     return membership;
   }
 
-  async function invite(owner: CustomerPrincipal, organisation: { id: bigint; publicId: string; legalName: string }, address: string, meta: Parameters<typeof writeAudit>[1]) {
+  type Business = { id: bigint; publicId: string; legalName: string };
+
+  /** Notes the address and returns the invitation's ID, or null for someone who already buys for the business. */
+  const noteInvitation = (owner: CustomerPrincipal, { id: organisationId }: Business, address: string) =>
+    db.$transaction(async (tx) => {
+      await lockOrganisation(tx, organisationId);
+      if (await tx.organisationMember.findFirst({ where: { organisationId, status: "ACTIVE", customer: { email: address } } })) return null;
+      const open = await tx.verificationToken.findMany({ where: openNotes(owner.id, organisationId) });
+      const earlier = open.find(({ target }) => target === address);
+      if (earlier) return earlier.tokenHash.split(":")[0]!;
+      if (open.length >= MAX_INVITATIONS) throw new AppError("CONFLICT", `Up to ${MAX_INVITATIONS} invitations can be open. Cancel one first.`);
+      const id = randomUUID();
+      await tx.verificationToken.create({
+        data: { ownerId: owner.id, purpose: INVITATION, target: address, tokenHash: noteKey(id, organisationId), expiresAt: new Date(Date.now() + INVITATION_MS) },
+      });
+      return id;
+    });
+
+  async function invite(owner: CustomerPrincipal, organisation: Business, address: string, id: string, meta: Parameters<typeof writeAudit>[1]) {
     const invitee = await db.customer.findFirst({ where: { email: address, status: "ACTIVE", emailVerifiedAt: { not: null } } });
     if (!invitee) return;
+    const pair = { organisationId: organisation.id, customerId: invitee.id };
     try {
-      await db.$transaction(async (tx) => {
-        const member = await tx.organisationMember.create({ data: { organisationId: organisation.id, customerId: invitee.id, role: "BUYER", status: "INVITED" } });
+      const added = await db.$transaction(async (tx) => {
+        await lockCustomer(tx, invitee.id);
+        await lockOrganisation(tx, organisation.id);
+        // The owner may have cancelled already.
+        if (!(await tx.verificationToken.count({ where: { tokenHash: noteKey(id, organisation.id), purpose: INVITATION, usedAt: null } }))) return false;
+        const earlier = await tx.organisationMember.findUnique({ where: { organisationId_customerId: pair } });
+        if (earlier?.status === "ACTIVE" || earlier?.publicId === id) return false;
+        // An invitation that has expired makes room for the new one.
+        if (earlier) await tx.organisationMember.delete({ where: { id: earlier.id } });
+        const member = await tx.organisationMember.create({ data: { ...pair, publicId: id, role: "BUYER", status: "INVITED" } });
         await writeAudit(tx, meta, {
           actor: customerActor(owner),
           action: "organisation.member_invited",
           entity: { type: "organisation", id: organisation.publicId },
           changes: { member: member.publicId },
         });
+        return true;
       });
+      if (!added) return;
     } catch (error) {
-      // Already a member or already invited.
+      // This invitation went to an earlier owner of the address.
       if (isDuplicate(error)) return;
       throw error;
     }
     await services.messenger.email({
       to: invitee.email,
       subject: `${organisation.legalName} invited you on Healtheasy`,
-      text: `${organisation.legalName} has invited you to buy for them on Healtheasy.\n\nLog in and open this page to accept or decline:\n${services.config.storefrontOrigin}/account/business`,
+      text: `${organisation.legalName} has invited you to buy for them on Healtheasy.\n\nLog in and open this page to accept or decline within 30 days:\n${services.config.storefrontOrigin}/account/business`,
     });
   }
 
@@ -230,6 +281,36 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
         });
       },
     }),
+    defineRoute({
+      method: "delete",
+      path: "/v1/store/business-applications/{id}/documents/{documentId}",
+      summary: "Delete a document while the application can still be changed",
+      access: { kind: "customer" },
+      params: documentParams,
+      responses: { 204: { description: "Deleted. It can no longer be opened by anyone." } },
+      async handler({ customer, params, meta }) {
+        const { organisationId } = await ownMembership(db, customer, params.id, "OWNER");
+        const storageKey = await db.$transaction(async (tx) => {
+          await lockOrganisation(tx, organisationId);
+          const { status, documents } = await tx.organisation.findUniqueOrThrow({
+            where: { id: organisationId },
+            include: { documents: { where: { publicId: params.documentId } } },
+          });
+          const document = documents[0];
+          if (!document) throw new AppError("NOT_FOUND", "We could not find this document.");
+          if (!EDITABLE.includes(status)) throw new AppError("CONFLICT", "Documents of this business cannot be deleted now.");
+          await tx.organisationDocument.delete({ where: { id: document.id } });
+          await writeAudit(tx, meta, {
+            actor: customerActor(customer),
+            action: "organisation.document_deleted",
+            entity: { type: "organisation", id: params.id },
+            changes: { document: document.publicId, kind: document.kind },
+          });
+          return document.storageKey;
+        });
+        services.background(() => services.documents.delete(storageKey));
+      },
+    }),
 
     defineRoute({
       method: "get",
@@ -237,7 +318,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       summary: "People who buy for the business",
       access: { kind: "customer" },
       params: idParams,
-      // Pending invitations are left out. Showing them would reveal which emails have an account.
+      // Pending invitations are left out, because an entry here would reveal that the email has an account.
       responses: { 200: { description: "People who have joined", schema: z.object({ data: z.array(memberView) }) } },
       async handler({ customer, params }) {
         const { organisationId } = await ownMembership(db, customer, params.id, "OWNER");
@@ -259,7 +340,45 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       async handler({ customer, params, body, meta }) {
         const { organisation } = await ownMembership(db, customer, params.id, "OWNER");
         if (organisation.status !== "APPROVED") throw new AppError("CONFLICT", "You can invite people once the business is approved.");
-        services.background(() => invite(customer, organisation, body.email, meta));
+        const id = await noteInvitation(customer, organisation, body.email);
+        if (id) services.background(() => invite(customer, organisation, body.email, id, meta));
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/v1/store/business-applications/{id}/invitations",
+      summary: "Addresses the owner has invited",
+      access: { kind: "customer" },
+      params: idParams,
+      responses: { 200: { description: "Every invited address, whether or not it has an account", schema: z.object({ data: z.array(sentInvitationView) }) } },
+      async handler({ customer, params }) {
+        const { organisationId } = await ownMembership(db, customer, params.id, "OWNER");
+        const rows = await db.verificationToken.findMany({ where: openNotes(customer.id, organisationId), orderBy: { id: "desc" } });
+        return {
+          data: rows.map((row) => ({ id: row.tokenHash.split(":")[0]!, email: row.target ?? "", invitedAt: row.createdAt.toISOString(), expiresAt: row.expiresAt.toISOString() })),
+        };
+      },
+    }),
+    defineRoute({
+      method: "delete",
+      path: "/v1/store/business-applications/{id}/invitations/{invitationId}",
+      summary: "Cancel an invitation that has not been accepted",
+      access: { kind: "customer" },
+      params: invitationParams,
+      responses: { 204: { description: "Cancelled. The same answer whether or not the address has an account." } },
+      async handler({ customer, params, meta }) {
+        const { organisationId } = await ownMembership(db, customer, params.id, "OWNER");
+        await db.$transaction(async (tx) => {
+          await lockOrganisation(tx, organisationId);
+          if (!(await closeNote(tx, params.invitationId, organisationId))) throw new AppError("NOT_FOUND", "This invitation is no longer open.");
+          await tx.organisationMember.deleteMany({ where: { publicId: params.invitationId, organisationId, status: "INVITED" } });
+          await writeAudit(tx, meta, {
+            actor: customerActor(customer),
+            action: "organisation.invitation_cancelled",
+            entity: { type: "organisation", id: params.id },
+            changes: { member: params.invitationId },
+          });
+        });
       },
     }),
     defineRoute({
@@ -293,7 +412,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       responses: { 200: { description: "Open invitations", schema: z.object({ data: z.array(invitationView) }) } },
       async handler({ customer }) {
         const rows = await db.organisationMember.findMany({
-          where: { customerId: customer.id, status: "INVITED", organisation: { status: "APPROVED" } },
+          where: { customerId: customer.id, ...openInvitation() },
           include: { organisation: true },
           orderBy: { id: "desc" },
         });
@@ -311,12 +430,16 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
         db.$transaction(async (tx) => {
           await lockCustomer(tx, customer.id);
           const invitation = await tx.organisationMember.findFirst({
-            where: { publicId: params.id, customerId: customer.id, status: "INVITED", organisation: { status: "APPROVED" } },
+            where: { publicId: params.id, customerId: customer.id, ...openInvitation() },
             include: { organisation: true },
           });
           if (!invitation) throw new AppError("NOT_FOUND", "This invitation is no longer open.");
           await assertNoOtherBusiness(tx, customer.id);
-          await tx.organisationMember.update({ where: { id: invitation.id }, data: { status: "ACTIVE" } });
+          await lockOrganisation(tx, invitation.organisationId);
+          // The owner may have cancelled a moment ago.
+          const joined = await tx.organisationMember.updateMany({ where: { id: invitation.id, status: "INVITED" }, data: { status: "ACTIVE" } });
+          if (joined.count !== 1) throw new AppError("NOT_FOUND", "This invitation is no longer open.");
+          await closeNote(tx, invitation.publicId, invitation.organisationId);
           await writeAudit(tx, meta, {
             actor: customerActor(customer),
             action: "organisation.member_joined",
@@ -335,8 +458,10 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       handler: ({ customer, params, meta }) =>
         db.$transaction(async (tx) => {
           const invitation = await tx.organisationMember.findFirst({ where: { publicId: params.id, customerId: customer.id, status: "INVITED" }, include: { organisation: true } });
-          if (!invitation) throw new AppError("NOT_FOUND", "This invitation is no longer open.");
-          await tx.organisationMember.delete({ where: { id: invitation.id } });
+          const closed = new AppError("NOT_FOUND", "This invitation is no longer open.");
+          if (!invitation) throw closed;
+          const declined = await tx.organisationMember.deleteMany({ where: { id: invitation.id, status: "INVITED" } });
+          if (declined.count !== 1) throw closed;
           await writeAudit(tx, meta, {
             actor: customerActor(customer),
             action: "organisation.invitation_declined",

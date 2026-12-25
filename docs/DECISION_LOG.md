@@ -125,6 +125,13 @@ Approved when the owner asked for Phase 1 to start.
 | A-034 | Worker | Scheduled jobs are claimed in MySQL. No queue library is used yet. | Few jobs, and several workers can still run safely. Reviewed in Phase 5 with the outbox. |
 | A-035 | Privacy | A consent record names the published policy version, such as `terms-4`. Before the first publication it is `draft-1`. | Shows exactly which text a customer accepted. |
 | A-036 | CMS | Pages are built from fixed kinds of sections. There is no section for HTML or scripts. | Meets the CMS safety rule and keeps the design consistent. |
+| A-037 | Enquiries | The contact, product question and feedback forms go to one Enquiries screen in the admin panel. In Phase 6 they become leads. | Staff can answer customers before the CRM exists. |
+| A-038 | Reviews | Only a customer who received the product can review it. Nobody can write one until orders exist in Phase 5. Staff check every review before it is shown. | Keeps the "verified buyer" label true. |
+| A-039 | Delivery | The PIN code check uses a test courier until Shiprocket is connected. If the courier does not answer, the page says that the date is confirmed later. | The product page must work without the courier. |
+| A-040 | Privacy | Completing a deletion request also removes the person's wishlist, reviews and enquiries. | They have no legal reason to be kept. |
+| A-041 | Development | `npm run db:sample` adds products marked "Sample" to an empty local database. It refuses to run in production. | The store can be tried out before real products exist. |
+| A-042 | Accounts | A new email address needs the current password, then a link sent to the new address, then the password again. The old address is told each time. | A stolen session or a mistyped address cannot take over an account. |
+| A-043 | Businesses | Invitations end after 30 days. The owner sees every address they invited, with no sign of whether it has an account. A declined invitation stays in the list as open. | Nobody can use invitations to find out who is a customer. |
 
 ## Open questions
 

@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import type { Courier } from "./courier.js";
 import type { Keys } from "./crypto.js";
 import type { HealthCheck } from "./dependencies.js";
 import type { DocumentStore } from "./document-store.js";
@@ -17,6 +18,7 @@ export type Services = {
   messenger: Messenger;
   documents: DocumentStore;
   media: MediaStore;
+  courier: Courier;
   rateLimiter: RateLimiter;
   health: { database: HealthCheck; redis: HealthCheck };
   config: {
