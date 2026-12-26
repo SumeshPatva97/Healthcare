@@ -113,18 +113,34 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 
 ## 6. Phase 5
 
+"Shopper" is a logged-in customer or a guest with a cart cookie. "Order holder" is the customer who placed the order, a member of the business it was placed for, or a guest with the link from their email.
+
 | Method | Path | Access |
 |---|---|---|
-| GET, POST, PATCH, DELETE | `/v1/store/cart`, `/cart/items`, `/cart/coupon` | Public |
-| POST | `/v1/store/checkout/preview` | Public |
-| POST | `/v1/store/orders` | Public or customer; idempotent |
-| POST | `/v1/store/orders/{id}/confirm-cod` | Order holder |
-| GET, POST | `/v1/store/orders`, `/orders/{id}/cancel`, `/orders/{id}/returns` | Order holder |
-| POST, GET | `/v1/store/quotes`, `/quotes/{id}/accept` | Business member |
-| POST, GET | `/v1/store/grievances` | Public or customer |
-| GET, PATCH, POST | `/v1/admin/orders`, `/{id}/assign`, `/{id}/dispatch`, `/{id}/cancel`, `/{id}/notes` | `orders` |
-| GET, POST | `/v1/admin/quotes`, `/bank-transfers`, `/returns`, `/refunds`, `/refunds/{id}/approve` | Matching module |
-| POST | `/v1/webhooks/razorpay`, `/v1/webhooks/shiprocket` | Verified provider signature or token |
+| GET | `/v1/store/cart` | Shopper |
+| POST, PATCH, DELETE, PUT | `/v1/store/cart/items`, `/cart/items/{variantId}`, `/cart/coupon` | Shopper |
+| POST | `/v1/store/checkout/preview` | Shopper |
+| POST | `/v1/store/orders` | Shopper; needs an idempotency key |
+| GET | `/v1/store/orders` | Customer |
+| POST | `/v1/store/orders/find` | Public; emails the order link again |
+| GET, POST | `/v1/store/orders/{id}`, `/pay`, `/send-code`, `/confirm-cod`, `/cancel`, `/bank-transfer`, `/refund-details`, `/reorder` | Order holder |
+| GET | `/v1/store/orders/{id}/invoice`, `/credit-notes/{noteId}` | Order holder |
+| GET, POST, DELETE | `/v1/store/orders/{id}/returns`, `/return-photos`, `/return-photos/{photoId}` | Order holder |
+| GET, POST | `/v1/store/quotes`, `/quotes/{id}`, `/accept`, `/decline` | Business member |
+| GET, POST | `/v1/store/grievances`, `/grievances/{id}`, `/messages`; `/v1/store/support` | Shopper; reading needs a login |
+| GET, POST | `/v1/admin/orders`, `/{id}`, `/assign`, `/notes`, `/attention`, `/cancel`, `/reallocate`, `/dispatch`, `/delivered`, `/undelivered` | `orders` |
+| GET, POST | `/v1/admin/bank-transfers`, `/{id}/confirm`, `/{id}/reject`, `/orders/{id}/bank-transfers` | `bank_transfers` |
+| GET, POST | `/v1/admin/refunds`, `/orders/{id}/refunds`, `/{id}/approve`, `/reject`, `/retry`, `/destination`, `/paid` | `refunds` |
+| GET | `/v1/admin/invoices`, `/credit-notes`, `/{id}`, `/invoices/export` | `invoices` |
+| GET, POST, PATCH | `/v1/admin/quotes`, `/{id}`, `/send`, `/decline`, `/assign` | `quotes` |
+| GET, POST | `/v1/admin/returns`, `/{id}`, `/approve`, `/reject`, `/complete`, `/photos/{photoId}/link` | `returns` |
+| GET, POST | `/v1/admin/grievances`, `/{id}`, `/messages`, `/resolve`, `/assign` | `complaints` |
+| GET, PUT, DELETE, POST | `/v1/admin/message-templates`, `/{key}/{channel}`; `/v1/admin/messages`, `/{id}/retry` | `notifications` |
+| GET | `/v1/admin/recalls/{id}/orders` | `stock` |
+| POST | `/v1/webhooks/payments`, `/v1/webhooks/courier` | Signature of the provider, checked on the exact bytes received |
+| POST | `/v1/store/test-payments/{providerOrderId}` | Exists only with the test payment adapter |
+
+A repeated `POST /v1/store/orders` with the same idempotency key returns the first order. The same key with a different body is refused. A webhook sent twice is saved once.
 
 ## 7. Phases 6 and 7
 

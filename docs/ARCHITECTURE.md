@@ -57,7 +57,7 @@ Each app has its own dependencies, tests and deployment. No app imports another 
 
 An event such as "order paid" is saved to an outbox in the same transaction as the change itself. The worker then sends messages and updates other systems. A crash between the two steps cannot lose the event.
 
-The worker (`healthcare-api/src/worker.ts`) publishes scheduled pages, releases expired reservations, records near-expiry stock and compares stock totals with their movements. Each job is claimed in MySQL first, so several workers can run without doing a job twice (A-034). The outbox, reminders and checks for missed payment confirmations are added in Phase 5.
+The worker (`healthcare-api/src/worker.ts`) publishes scheduled pages, releases expired reservations, records near-expiry stock and compares stock totals with their movements. Each job is claimed in MySQL first, so several workers can run without doing a job twice (A-034). Since Phase 5 it also sends the outbox, sends approved refunds, asks the payment provider about payments whose confirmation never arrived, cancels unpaid orders after their stock hold ends, and closes quotes that have run out.
 
 If Redis is unavailable, checkout and stock remain correct because MySQL holds the true state. Pages may be slower and background work waits.
 
@@ -72,7 +72,9 @@ If Redis is unavailable, checkout and stock remain correct because MySQL holds t
 | Public images | Cloudinary | Placeholder image shown. |
 | Private documents | Private S3 storage | Upload can be retried. |
 
-Every adapter has a test version for development. The courier's test version, used for the PIN code check, treats PIN codes that start with 9 as not deliverable. The live environment refuses to start with a test adapter switched on.
+Only the test versions exist so far. The adapters for the real providers are written once the accounts are open.
+
+Every adapter has a test version for development. The payment test version shows a page where the tester chooses whether the payment succeeds, and sends a signed message just as a provider does. The courier's test version, used for the PIN code check, treats PIN codes that start with 9 as not deliverable. The live environment refuses to start with a test adapter switched on.
 
 ## 7. Storefront performance
 

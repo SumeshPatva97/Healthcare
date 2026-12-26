@@ -4,6 +4,7 @@ import { createApp } from "../../../src/http/app.js";
 import { createKeys, randomToken, sha256 } from "../../../src/lib/crypto.js";
 import { createDatabase } from "../../../src/lib/dependencies.js";
 import { createLocalCourier } from "../../../src/lib/courier.js";
+import { createLocalPayments } from "../../../src/lib/payments.js";
 import type { DocumentStore } from "../../../src/lib/document-store.js";
 import { createLogger } from "../../../src/lib/logger.js";
 import type { Email, Sms } from "../../../src/lib/messenger.js";
@@ -31,6 +32,7 @@ export function createHarness() {
   const emails: Email[] = [];
   const texts: Sms[] = [];
   const files = new Map<string, Buffer>();
+  const paymentFiles = new Map<string, string>();
   const documents: DocumentStore = {
     put: async (key, data) => void files.set(key, data),
     async get(key) {
@@ -48,7 +50,8 @@ export function createHarness() {
     keys,
     documents,
     media: { put: async (key, data) => (await documents.put(key, data), `https://media.test/${key}`), get: documents.get },
-    courier: createLocalCourier(),
+    courier: createLocalCourier(keys),
+    payments: createLocalPayments(keys, { read: async (name) => paymentFiles.get(name) ?? null, write: async (name, value) => void paymentFiles.set(name, value) }),
     messenger: { email: async (message) => void emails.push(message), sms: async (message) => void texts.push(message) },
     rateLimiter: createMemoryRateLimiter(),
     background: background.run,

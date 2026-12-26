@@ -1,13 +1,11 @@
 // Does regular work that must not depend on someone opening a page. Run it beside the API, from the same code.
 import { loadEnv } from "./config/env.js";
-import { createDatabase } from "./lib/dependencies.js";
-import { createLogger } from "./lib/logger.js";
 import { JOBS, runIfDue } from "./modules/jobs/jobs.js";
+import { startServices } from "./start-services.js";
 
 const TICK_MS = 5_000;
-const env = loadEnv(process.env);
-const logger = createLogger(env.LOG_LEVEL);
-const db = createDatabase(env.DATABASE_URL);
+const { services, stop: disconnect } = startServices(loadEnv(process.env));
+const { logger } = services;
 
 let stopping = false;
 let wake = () => {};
@@ -17,14 +15,14 @@ async function work() {
     for (const job of JOBS) {
       if (stopping) break;
       // A lost database must not end the worker. It tries again on the next round.
-      await runIfDue({ db, logger }, job).catch((error: unknown) => logger.error({ err: error, job: job.name }, "The worker could not start a job"));
+      await runIfDue(services, job).catch((error: unknown) => logger.error({ err: error, job: job.name }, "The worker could not start a job"));
     }
     await new Promise<void>((resolve) => {
       wake = resolve;
       setTimeout(resolve, stopping ? 0 : TICK_MS);
     });
   }
-  await db.$disconnect();
+  await disconnect();
   process.exit(0);
 }
 

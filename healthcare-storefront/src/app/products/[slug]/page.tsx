@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
+import { AddToCart } from "@/components/cart/add-to-cart";
 import { Breadcrumbs } from "@/components/catalogue/breadcrumbs";
 import { Gallery } from "@/components/catalogue/gallery";
 import { JsonLd } from "@/components/catalogue/json-ld";
@@ -83,8 +84,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <Price price={variant.price} large />
               <p className="flex flex-wrap items-center gap-3"><Badge tone={tone}>{label}</Badge><span className="text-muted">Net quantity: {variant.netQuantity}</span></p>
               <QuantityPrices price={variant.price} />
+              {variant.availability !== "OUT_OF_STOCK" && <AddToCart variantId={variant.id} price={variant.price} />}
               <WishlistButton productId={id} productName={name} />
-              <p className="text-sm text-muted">Online ordering opens soon.</p>
             </div>
             <DeliveryCheck />
           </div>

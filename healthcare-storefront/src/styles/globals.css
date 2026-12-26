@@ -36,3 +36,13 @@ body::before {
     radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
     radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--focus) 10%, transparent), transparent 70%);
 }
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  body::before {
+    display: none;
+  }
+}

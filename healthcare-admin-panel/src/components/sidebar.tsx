@@ -1,4 +1,4 @@
-import { Boxes, Building2, FileText, Image, IndianRupee, LayoutDashboard, LogOut, MessageSquare, Package, Percent, Settings, ShieldCheck, Star, Tags, UserLock, Users } from "lucide-react";
+import { Boxes, Building2, FileSignature, FileText, Image, IndianRupee, Landmark, LayoutDashboard, LifeBuoy, LogOut, Mail, MessageSquare, Package, Percent, ReceiptText, Settings, ShieldCheck, ShoppingCart, Star, Tags, Undo2, UserLock, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { logOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -7,6 +7,13 @@ import { roles, type RoleKey } from "@/lib/labels";
 /** Modules are added here as they are built. A link is hidden when the API would refuse it. */
 const items = [
   { href: "/", label: "Overview", icon: LayoutDashboard, permission: null },
+  { href: "/orders", label: "Orders", icon: ShoppingCart, permission: "orders:read" },
+  { href: "/quotes", label: "Quotes", icon: FileSignature, permission: "quotes:read" },
+  { href: "/bank-transfers", label: "Bank transfers", icon: Landmark, permission: "bank_transfers:read" },
+  { href: "/returns", label: "Returns", icon: Undo2, permission: "returns:read" },
+  { href: "/refunds", label: "Refunds", icon: Wallet, permission: "refunds:read" },
+  { href: "/invoices", label: "Invoices", icon: ReceiptText, permission: "invoices:read" },
+  { href: "/complaints", label: "Complaints", icon: LifeBuoy, permission: "complaints:read" },
   { href: "/products", label: "Products", icon: Package, permission: "products:read" },
   { href: "/catalogue", label: "Catalogue setup", icon: Tags, permission: "products:read" },
   { href: "/stock", label: "Stock", icon: Boxes, permission: "stock:read" },
@@ -20,6 +27,7 @@ const items = [
   { href: "/employees", label: "Employees", icon: Users, permission: "employees:read" },
   { href: "/roles", label: "Permissions", icon: ShieldCheck, permission: "roles:read" },
   { href: "/privacy-requests", label: "Data requests", icon: UserLock, permission: "customers:delete" },
+  { href: "/messages", label: "Messages", icon: Mail, permission: "notifications:read" },
   { href: "/settings", label: "Settings", icon: Settings, permission: "settings:read" },
 ];
 

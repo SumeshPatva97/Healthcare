@@ -309,6 +309,42 @@ export function stockRoutes({ db }: Services): RouteDefinition[] {
       },
     }),
     defineRoute({
+      method: "get",
+      path: "/v1/admin/recalls/{id}/orders",
+      summary: "Orders that were sent units of a recalled batch, or still wait to be sent with them",
+      access: { kind: "staff", permission: "recalls:read" },
+      params: idParams,
+      responses: {
+        200: {
+          description: "Everyone to tell. The whole list, because a recall concerns every buyer.",
+          schema: z.object({
+            data: z.array(
+              z.object({ id: publicId, number: z.string(), sent: z.boolean(), quantity: z.number(), buyer: z.string(), email: z.string(), phone: z.string(), createdAt: dateTime }).openapi("RecalledOrder"),
+            ),
+          }),
+        },
+      },
+      async handler({ params }) {
+        const recall = found(await db.recall.findUnique({ where: { publicId: params.id }, include: { batch: { include: { levels: true } } } }), "recall");
+        const levelId = { in: recall.batch.levels.map(({ id }) => id) };
+        const orderFields = { addresses: { where: { kind: "SHIPPING" } } } as const;
+        const [sent, held] = await Promise.all([
+          db.orderItemBatch.findMany({ where: { levelId }, include: { orderItem: { include: { order: { include: orderFields } } } }, orderBy: { id: "desc" } }),
+          db.stockReservation.findMany({ where: { levelId, status: { in: ["ACTIVE", "CONFIRMED"] } } }),
+        ]);
+        const waiting = await db.order.findMany({ where: { reservationRef: { in: held.map(({ reference }) => reference) } }, include: orderFields, orderBy: { id: "desc" } });
+        const rows = [
+          ...waiting.map((order) => ({ order, sent: false, quantity: held.filter(({ reference }) => reference === order.reservationRef).reduce((sum, row) => sum + row.quantity, 0) })),
+          ...sent.map(({ orderItem, quantity }) => ({ order: orderItem.order, sent: true, quantity })),
+        ];
+        return {
+          data: rows.map(({ order, ...row }) => ({
+            ...row, id: order.publicId, number: order.number, buyer: order.businessName ?? order.addresses[0]!.name, email: order.email, phone: order.phone, createdAt: order.createdAt.toISOString(),
+          })),
+        };
+      },
+    }),
+    defineRoute({
       method: "post",
       path: "/v1/admin/recalls",
       summary: "Recall a batch. It can never be sold again.",

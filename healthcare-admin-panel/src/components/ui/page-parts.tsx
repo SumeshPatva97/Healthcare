@@ -36,13 +36,25 @@ export function NoAccess() {
   return <p className="rounded-2xl border border-line bg-surface p-10 text-center">You do not have permission to see this page. Ask a Superadmin if you need it.</p>;
 }
 
+/** Opens to show a form. The second step keeps people from acting by accident, also without JavaScript. */
+export function Reveal({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="rounded-xl border border-line px-4 py-2 open:pb-4">
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">{title}</summary>
+      <div className="space-y-4 pt-2">{children}</div>
+    </details>
+  );
+}
+
 export const linkButton = "inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover";
 export const textLink = "font-semibold text-accent-text underline";
 
-type SearchProps = { q?: string; status?: string; statuses: { value: string; label: string }[]; searchLabel?: string };
+type Option = { value: string; label: string };
+type Filter = { name: string; label: string; value?: string; options: Option[] };
+type SearchProps = { q?: string; status?: string; statuses: Option[]; searchLabel?: string; more?: Filter[] };
 
 /** A plain GET form, so a filtered list has its own address and works with the back button. */
-export function ListFilters({ q, status, statuses, searchLabel }: SearchProps) {
+export function ListFilters({ q, status, statuses, searchLabel, more = [] }: SearchProps) {
   const box = "min-h-11 w-full rounded-xl border border-control bg-surface px-3";
   return (
     <form className="flex flex-wrap items-end gap-3">
@@ -52,13 +64,15 @@ export function ListFilters({ q, status, statuses, searchLabel }: SearchProps) {
           <input type="search" name="q" defaultValue={q} maxLength={100} className={box} />
         </label>
       )}
-      <label className="block">
-        <span className="mb-1.5 block font-semibold">Status</span>
-        <select name="status" defaultValue={status ?? ""} className={box}>
-          <option value="">All</option>
-          {statuses.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
+      {[{ name: "status", label: "Status", value: status, options: statuses }, ...more].map((filter) => (
+        <label key={filter.name} className="block">
+          <span className="mb-1.5 block font-semibold">{filter.label}</span>
+          <select name={filter.name} defaultValue={filter.value ?? ""} className={box}>
+            <option value="">All</option>
+            {filter.options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      ))}
       <button type="submit" className="min-h-11 rounded-xl border border-control bg-surface px-5 font-semibold hover:bg-raised">Show</button>
     </form>
   );

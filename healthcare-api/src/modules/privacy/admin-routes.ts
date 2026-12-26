@@ -31,7 +31,8 @@ const toView = (row: Prisma.DataRequestGetPayload<{ include: typeof include }>) 
 });
 
 /**
- * Removes personal details and keeps an empty record, so later order and tax records still point somewhere.
+ * Removes personal details and keeps an empty record, so order and tax records still point somewhere.
+ * Orders and invoices keep the name and address on them, because tax law asks for complete records (A-027).
  * An adviser must confirm the retention rules before launch (R-003).
  */
 async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
@@ -39,6 +40,11 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
     where: { customerId, role: "OWNER", organisation: { status: { in: ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "SUSPENDED"] } } },
   });
   if (owns) throw new AppError("CONFLICT", "This person owns a business account. Close or reject the business first.");
+  const open = await tx.order.count({ where: { customerId, status: { in: ["PENDING", "CONFIRMED", "DISPATCHED"] } } });
+  const owed = await tx.refund.count({ where: { order: { customerId }, status: { in: ["REQUESTED", "APPROVED"] } } });
+  const returns = await tx.returnRequest.count({ where: { order: { customerId }, status: { in: ["REQUESTED", "APPROVED"] } } });
+  const complaints = await tx.grievance.count({ where: { customerId, status: { not: "RESOLVED" } } });
+  if (open || owed || returns || complaints) throw new AppError("CONFLICT", "This person still has an open order, return, refund or complaint. Finish it first.");
   const where = { ownerId: customerId };
   await tx.customerSession.deleteMany({ where });
   await tx.verificationToken.deleteMany({ where });
@@ -49,6 +55,9 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
   await tx.productReview.deleteMany({ where: { customerId } });
   const { email } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
   await tx.enquiry.deleteMany({ where: { email } });
+  await tx.cart.deleteMany({ where: { customerId } });
+  await tx.notificationOutbox.deleteMany({ where: { recipient: email } });
+  await tx.grievance.deleteMany({ where: { OR: [{ customerId }, { email }] } });
   await tx.customer.update({
     where: { id: customerId },
     data: {

@@ -6,8 +6,12 @@ const variants = {
   danger: "border border-danger bg-surface text-danger hover:bg-raised",
 };
 
+export type ButtonVariant = keyof typeof variants;
+export const buttonClass = (variant: ButtonVariant) =>
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]}`;
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: keyof typeof variants;
+  variant?: ButtonVariant;
   loading?: boolean;
 };
 
@@ -17,7 +21,7 @@ export function Button({ variant = "primary", loading = false, disabled, classNa
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
       {...props}
     />
   );

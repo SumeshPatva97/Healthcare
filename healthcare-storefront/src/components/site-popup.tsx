@@ -21,7 +21,7 @@ export function SitePopup({ popup }: { popup: components["schemas"]["StorePopup"
     window.dispatchEvent(new Event(CHANGED));
   };
   return (
-    <aside aria-label="Notice" className="fixed inset-x-4 bottom-4 z-40 space-y-3 rounded-2xl border border-control bg-surface p-5 shadow-lg sm:left-auto sm:w-96">
+    <aside aria-label="Notice" className="print:hidden fixed inset-x-4 bottom-4 z-40 space-y-3 rounded-2xl border border-control bg-surface p-5 shadow-lg sm:left-auto sm:w-96">
       <div className="flex items-start justify-between gap-3">
         <p className="pt-2 text-lg font-bold">{popup.title}</p>
         <button type="button" onClick={close} aria-label="Close notice" className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-raised"><X aria-hidden className="size-5" /></button>

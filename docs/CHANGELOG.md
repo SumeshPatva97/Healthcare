@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 (2026-12-26)
+
+- Cart and checkout for guests, customers and approved businesses, with coupons and delivery charges.
+- Three ways to pay: online (with a test provider for now), cash on delivery confirmed by a phone code, and bank transfer for businesses.
+- Order pages for buyers, also without an account: pay again, cancel, order again, invoice, return.
+- Quotes for large business orders: ask, answer with prices, accept, order.
+- Admin screens for orders, bank transfers, quotes, returns, refunds, invoices, complaints and messages. A packing slip, invoice and credit note can be printed, and invoices exported as CSV.
+- Dispatch takes the earliest expiring batch, creates the GST invoice and books the courier (with a test courier for now).
+- Refunds above a limit need a second person. Returns are checked by staff before stock goes back on sale.
+- Emails and SMS for every step, with texts that can be changed in the admin panel.
+- A recall now lists the orders that received the batch. Buyers of delivered products can write a review.
+- After login, people return to checkout or to the order they opened.
+- After pulling, run `node scripts/setup-local.mjs`, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`. Fill in the business details under Settings before sending the first order.
+
 ## 0.4.0 (2026-12-25)
 
 - The store has product, category, search and article pages, with filters, sorting, related products and prices for approved businesses.

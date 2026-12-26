@@ -28,6 +28,7 @@ import { checkCode, issueCode } from "../identity/tokens.js";
 import { hasTwoFactor, startSetup } from "../identity/two-factor.js";
 import { STATE_CODES } from "../organisations/gstin.js";
 import { closeEmailChange, confirmPassword, customerActor, fieldError, findEmailChange, isDuplicate, issueEmailChange, lockCustomer } from "./helpers.js";
+import { addressFields } from "./address.js";
 import type { CustomerPrincipal } from "./principal.js";
 
 const MAX_ADDRESSES = 20;
@@ -46,16 +47,7 @@ const accountView = z
   })
   .openapi("Account");
 
-const addressInput = z.object({
-  name: text(120),
-  phone,
-  line1: text(200),
-  line2: z.string().trim().max(200).nullish().transform((value) => value || null),
-  city: text(100),
-  stateCode: z.enum(STATE_CODES, "Choose a state."),
-  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code."),
-  isDefault: z.boolean().default(false),
-});
+const addressInput = z.object({ ...addressFields, isDefault: z.boolean().default(false) });
 
 const addressView = z
   .object({

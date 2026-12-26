@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { AVAILABILITY, type ProductCardData } from "@/lib/catalogue";
+import { AddToCart } from "./cart/add-to-cart";
 import { Price } from "./catalogue/price";
 import { ProductImage } from "./catalogue/product-image";
 import { Rating } from "./catalogue/rating";
@@ -9,7 +10,7 @@ import { Rating } from "./catalogue/rating";
 type ProductCardProps = { product: ProductCardData; priority?: boolean; heading?: "h2" | "h3" };
 
 export function ProductCard({ product, priority, heading: Heading = "h3" }: ProductCardProps) {
-  const { name, slug, brand, herbal, image, netQuantity, variantCount, from, availability, rating } = product;
+  const { name, slug, brand, herbal, image, netQuantity, variantCount, variantId, from, availability, rating } = product;
   const { label, tone } = AVAILABILITY[availability];
   return (
     <article className="relative flex h-full flex-col rounded-2xl border border-line bg-surface p-3 transition-colors hover:border-control sm:p-4">
@@ -32,6 +33,8 @@ export function ProductCard({ product, priority, heading: Heading = "h3" }: Prod
         <Price price={from} from={variantCount > 1} />
         {from.minQuantity > 1 && <p className="text-sm text-muted">Smallest order: {from.minQuantity} units</p>}
       </div>
+      {/* Above the link that covers the whole card. */}
+      {variantId && availability !== "OUT_OF_STOCK" && <div className="relative z-10 pt-3"><AddToCart variantId={variantId} price={from} cardOf={name} /></div>}
     </article>
   );
 }

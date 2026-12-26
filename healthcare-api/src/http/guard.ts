@@ -8,6 +8,7 @@ import type { RequestMeta } from "../modules/audit/audit.js";
 import { loadCustomer } from "../modules/customers/principal.js";
 import type { Realm } from "../modules/identity/realm.js";
 import { cookieNames, csrfToken, findSession, readCookie } from "../modules/identity/sessions.js";
+import { cartCookie } from "../modules/cart/cookie.js";
 import type { Guard } from "./routes.js";
 
 export const RECENT_TWO_FACTOR_MS = 10 * 60_000;
@@ -56,7 +57,20 @@ export function createGuard(services: Services): Guard {
         const customer = session ? await loadCustomer(db, session) : null;
         return { customer: customer?.stage === "complete" ? customer : null };
       }
-      if (access.kind === "signature") throw new AppError("UNAUTHENTICATED", "The signature could not be verified.");
+      if (access.kind === "shopper") {
+        const guest = readCookie(req.headers.cookie, cartCookie(config.production));
+        const { session: name } = cookieNames("customer", config.production);
+        if (!readCookie(req.headers.cookie, name)) return { customer: null, guest };
+        // Someone who sends a login must also prove that the request came from our site.
+        const session = await login(req, "customer").catch((error: unknown) => {
+          if (error instanceof AppError && error.code === "UNAUTHENTICATED") return null;
+          throw error;
+        });
+        const customer = session && (await loadCustomer(db, session));
+        return { customer: customer?.stage === "complete" ? customer : null, guest };
+      }
+      // The body has not been read yet. `verify` checks it before the handler runs.
+      if (access.kind === "signature") return {};
 
       if (access.kind === "customer") {
         const customer = await loadCustomer(db, await login(req, "customer"));
@@ -77,6 +91,15 @@ export function createGuard(services: Services): Guard {
         }
       }
       return { staff };
+    },
+    verify(req, from) {
+      const body: Buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const message = services[from].readMessage(req.headers, body);
+      if (!message) {
+        services.logger.warn({ from }, "A provider message with a wrong signature was refused");
+        throw new AppError("UNAUTHENTICATED", "The signature could not be verified.");
+      }
+      return { message };
     },
   };
 }

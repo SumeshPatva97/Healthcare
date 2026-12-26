@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSaved } from "@/app/account/wishlist/actions";
 import { COME_BACK } from "@/app/account/wishlist/come-back";
+import { pageAfterLogin } from "@/proxy";
 import { GET as comeBack } from "@/app/account/wishlist/continue/route";
 import WishlistPage from "@/app/account/wishlist/page";
 import { WishlistForm } from "@/app/account/wishlist/wishlist-form";
@@ -59,6 +60,25 @@ describe("returning after login", () => {
     await expect(comeBack()).rejects.toThrow(/^redirect \/account$/);
     GET.mockRejectedValueOnce(new Error("ECONNREFUSED"));
     await expect(comeBack()).rejects.toThrow(/^redirect \/account$/);
+  });
+});
+
+describe("the page to open after login", () => {
+  const page = (address: string, ...names: string[]) => pageAfterLogin(new URL(address, "https://shop.example"), names);
+  const order = "/account/orders/0b9b8f1e-6c0e-4f8e-9a51-0d6f8f3f8a11";
+
+  it("remembers checkout and an account page opened from an email", async () => {
+    expect(page("/login?next=/checkout")).toBe("/checkout");
+    expect(page(order)).toBe(order);
+    expect(page(order, "healtheasy_cart")).toBe(order);
+    jar.get.mockReturnValue({ value: order });
+    await expect(comeBack()).rejects.toThrow(`redirect ${order}`);
+  });
+
+  it("ignores other pages, other websites and people who are logged in", () => {
+    for (const address of ["/login", "/login?next=//evil.example", "/login?next=https://evil.example", "/login?next=/account/orders/..%2f..", "/account/security", "/products"]) expect(page(address)).toBeNull();
+    expect(page(order, "healtheasy_customer")).toBeNull();
+    expect(page(order, "__Host-healtheasy_customer")).toBeNull();
   });
 });
 

@@ -35,3 +35,12 @@ export async function redeemCoupon(tx: Transaction, use: Use & { reference: stri
   await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
   return savingPaise;
 }
+
+/** Gives a use back when its order is cancelled or was never paid. */
+export async function releaseCoupon(tx: Transaction, reference: string): Promise<void> {
+  const [use] = await tx.couponRedemption.findMany({ where: { reference }, take: 1 });
+  if (!use) return;
+  await tx.$queryRaw`SELECT id FROM coupons WHERE id = ${use.couponId} FOR UPDATE`;
+  const { count } = await tx.couponRedemption.deleteMany({ where: { id: use.id } });
+  if (count) await tx.coupon.update({ where: { id: use.couponId }, data: { usedCount: { decrement: 1 } } });
+}

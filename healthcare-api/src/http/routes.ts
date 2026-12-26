@@ -1,7 +1,9 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 import express, { Router, type Request, type Response } from "express";
 import type { ZodObject, ZodType } from "zod";
+import type { CourierMessage } from "../lib/courier.js";
 import { AppError } from "../lib/errors.js";
+import type { PaymentMessage } from "../lib/payments.js";
 import type { Permission } from "../modules/access/catalogue.js";
 import type { StaffPrincipal } from "../modules/access/staff-principal.js";
 import type { RequestMeta } from "../modules/audit/audit.js";
@@ -21,9 +23,15 @@ export type Access =
   | { kind: "staff"; permission: Permission; recentTwoFactor?: true }
   /** An employee's own login and account. Allowed only under /v1/admin/auth/. */
   | { kind: "staff-self"; pending?: true }
-  | { kind: "signature" };
+  /** Anyone who may buy: a logged-in customer, or a guest known only by the cart cookie. */
+  | { kind: "shopper" }
+  /** A message from a provider. Its signature is checked before the handler runs. */
+  | { kind: "signature"; from: "payments" | "courier" };
 
 export type RateLimit = { limit: number; windowSeconds: number };
+
+/** `guest` is the secret in the cart cookie of a visitor who is not logged in. */
+export type Shopper = { customer: CustomerPrincipal | null; guest: string | null };
 
 type PrincipalFor<A extends Access> = A extends { kind: "staff" | "staff-self" }
   ? { staff: StaffPrincipal }
@@ -31,7 +39,13 @@ type PrincipalFor<A extends Access> = A extends { kind: "staff" | "staff-self" }
     ? { customer: CustomerPrincipal }
     : A extends { kind: "visitor" }
       ? { customer: CustomerPrincipal | null }
-      : object;
+      : A extends { kind: "shopper" }
+        ? Shopper
+        : A extends { kind: "signature"; from: "payments" }
+          ? { message: PaymentMessage }
+          : A extends { kind: "signature" }
+            ? { message: CourierMessage }
+            : object;
 
 type Input<S> = S extends ZodType ? z.output<S> : undefined;
 
@@ -120,6 +134,8 @@ export type Guard = {
   meta(req: Request): RequestMeta;
   /** Applies rate limits, login, CSRF and permission checks, or throws. */
   authorise(req: Request, route: RouteDefinition, meta: RequestMeta): Promise<object>;
+  /** Checks who sent a provider's message, or throws. Needs the exact bytes that were sent. */
+  verify(req: Request, from: "payments" | "courier"): object;
 };
 
 /** Used when no guard is given: only public routes work. */
@@ -127,8 +143,12 @@ const closedGuard: Guard = {
   meta: (req) => ({ requestId: String(req.id), ip: null, userAgent: null }),
   async authorise(_req, { access }) {
     if (access.kind === "visitor") return { customer: null };
+    if (access.kind === "shopper") return { customer: null, guest: null };
     if (access.kind !== "public") throw new AppError("UNAUTHENTICATED", "Please log in.");
     return {};
+  },
+  verify() {
+    throw new AppError("UNAUTHENTICATED", "The signature could not be verified.");
   },
 };
 
@@ -143,7 +163,9 @@ export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuar
     if (seen.has(name)) throw new Error(`Route registered twice: ${name}`);
     seen.add(name);
 
-    const readBody = route.rawBodyLimit ? express.raw({ type: () => true, limit: route.rawBodyLimit }) : json;
+    const { access } = route;
+    const rawLimit = access.kind === "signature" ? "1mb" : route.rawBodyLimit;
+    const readBody = rawLimit ? express.raw({ type: () => true, limit: rawLimit }) : json;
     const defaultStatus = Number(Object.keys(route.responses)[0]);
 
     router[route.method](
@@ -158,9 +180,10 @@ export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuar
       async (req, res) => {
         const context = {
           ...res.locals.context,
+          ...(access.kind === "signature" && guard.verify(req, access.from)),
           params: route.params?.parse(req.params),
           query: route.query?.parse(req.query),
-          body: route.body?.parse(req.body ?? {}),
+          body: access.kind === "signature" ? undefined : route.body?.parse(req.body ?? {}),
         };
         const result = await route.handler(context as never);
         const { status, body } = result instanceof Reply ? result : { status: defaultStatus, body: result };
@@ -208,6 +231,6 @@ export function buildOpenApiDocument(routes: RouteDefinition[]) {
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Healtheasy API", version: "0.4.0" },
+    info: { title: "Healtheasy API", version: "0.5.0" },
   });
 }

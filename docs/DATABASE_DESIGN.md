@@ -29,11 +29,11 @@ Only the owning module writes to its tables. Other modules call that module's se
 | Compliance | `regulatory_classes`, `class_requirements`, `product_compliance`, `product_documents`, `product_nutrients`, `product_ingredients`, `product_approvals` |
 | Pricing | `price_lists`, `price_list_items`, `discounts`, `coupons`, `coupon_redemptions`, `tax_classes`, `tax_rates` |
 | Stock | `warehouses`, `batches`, `stock_levels`, `stock_movements`, `stock_reservations`, `recalls` |
-| Cart and quotes | `carts`, `cart_items`, `quotes`, `quote_items` |
+| Cart and quotes | `carts` (also holds the coupon), `cart_items`, `quotes`, `quote_items` |
 | Orders | `orders`, `order_items`, `order_addresses`, `order_item_batches`, `order_status_history`, `order_notes` |
 | Payments | `payments`, `payment_events`, `bank_transfers`, `refunds` |
-| Shipping | `shipping_rules`, `shipments`, `shipment_items`, `shipment_events` |
-| Returns | `return_requests`, `return_items`, `return_inspections` |
+| Shipping | `shipments`, `shipment_events`. Delivery charges are settings, and an order is sent as a whole (A-044). |
+| Returns | `return_requests`, `return_items`, `return_photos`, `return_inspections` |
 | Invoicing | `invoice_series`, `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines` |
 | CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
 | Enquiries | `enquiries`, for the contact, product question and feedback forms. The lead tables take over in Phase 6. |
@@ -88,7 +88,8 @@ An order without a customer is a guest order. An order with an organisation is a
 | `wishlist_items` | One row per customer and product. |
 | `payment_events` | Unique provider and event ID. |
 | `idempotency_keys` | Unique key per caller and operation. |
-| `invoices`, `credit_notes` | Unique document number. |
+| `invoices`, `credit_notes` | Unique document number. The number is taken inside the transaction that creates the document, so a failed one leaves no gap. |
+| `carts` | One cart per customer and per guest. |
 | `notification_outbox` | Unique event, recipient and channel. |
 | `audit_logs`, `consents`, `organisation_reviews`, `product_approvals`, `page_versions`, `recalls`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
 
@@ -110,9 +111,9 @@ An order without a customer is a guest order. An order with an organisation is a
 
 **Reserve stock at checkout.** Lock the variant's sellable stock rows in expiry order, check quantity, raise `reserved`, and save the reservation, order and items. All succeed or none do. A deadlock is retried a limited number of times.
 
-**Confirm payment.** Record the provider event once, lock the order, update the payment, turn the reservation into a batch allocation and add the notification to the outbox.
+**Confirm payment.** Record the provider event once, lock the order, update the payment, mark the reservation as confirmed so it no longer expires, and add the notification to the outbox. A late payment confirms the order when stock is still there, and is refunded otherwise. A second payment is reported to staff.
 
-**Dispatch.** Check payment rules and batch eligibility again, lower `on_hand` and `reserved`, add stock movements, take the next invoice number, and create the invoice and shipment.
+**Dispatch.** Check payment rules and batch eligibility again, lower `on_hand` and `reserved`, add stock movements, save which batches the buyer got, take the next invoice number, and create the invoice and shipment.
 
 **Refund.** Lock the payment, check that earlier refunds plus this one do not exceed the amount paid, save the refund, then call the provider. The provider's response is recorded separately so a timeout cannot cause a second refund.
 

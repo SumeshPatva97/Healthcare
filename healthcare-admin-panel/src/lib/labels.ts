@@ -45,6 +45,31 @@ export const pageStatus = {
   ARCHIVED: { label: "Archived", tone: "danger" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
+export const orderStatus = {
+  PENDING: { label: "Waiting to be confirmed", tone: "warning" },
+  CONFIRMED: { label: "To dispatch", tone: "herbal" },
+  DISPATCHED: { label: "Dispatched", tone: "neutral" },
+  DELIVERED: { label: "Delivered", tone: "success" },
+  UNDELIVERED: { label: "Came back undelivered", tone: "danger" },
+  CANCELLED: { label: "Cancelled", tone: "danger" },
+  EXPIRED: { label: "Not paid in time", tone: "neutral" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export const paymentMethod = { ONLINE: "Online", COD: "Cash on delivery", BANK_TRANSFER: "Bank transfer" } as const;
+
+export const transferStatus = {
+  SUBMITTED: { label: "Waiting", tone: "warning" },
+  CONFIRMED: { label: "Received", tone: "success" },
+  REJECTED: { label: "Rejected", tone: "danger" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export const refundStatus = {
+  REQUESTED: { label: "Waiting for approval", tone: "warning" },
+  APPROVED: { label: "Approved, not paid yet", tone: "herbal" },
+  COMPLETED: { label: "Paid back", tone: "success" },
+  REJECTED: { label: "Rejected", tone: "danger" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const formatPaise = (paise: number) => rupees.format(paise / 100);
 /** For a text box: 49950 becomes "499.50". */

@@ -3,7 +3,7 @@ import type { SiteLayout } from "@/lib/content";
 
 export function SiteFooter({ menu }: { menu: SiteLayout["footer"] }) {
   return (
-    <footer className="border-t border-line px-4 py-8 text-muted sm:px-6">
+    <footer className="print:hidden border-t border-line px-4 py-8 text-muted sm:px-6">
       <div className="mx-auto max-w-6xl space-y-6">
         {menu.length > 0 && (
           <nav aria-label="Footer">
@@ -17,6 +17,11 @@ export function SiteFooter({ menu }: { menu: SiteLayout["footer"] }) {
             </ul>
           </nav>
         )}
+        {/* These two stay here whatever the menu holds: people without an account have no other way to them. */}
+        <ul className="flex flex-wrap gap-x-6">
+          <li><Link href="/orders" className="inline-flex min-h-11 items-center hover:underline">Find your order</Link></li>
+          <li><Link href="/complaints" className="inline-flex min-h-11 items-center hover:underline">Complaints and help</Link></li>
+        </ul>
         <p>Healtheasy</p>
       </div>
     </footer>

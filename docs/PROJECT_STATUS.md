@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-25. Current phase: **4, Storefront**, approved by the owner on 2026-12-25.
+Updated 2026-12-26. Current phase: **5, Checkout, payments and fulfilment**, approved by the owner on 2026-12-26.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -69,7 +69,7 @@ The owner approved Phase 3 on 2026-12-25.
 | P4-02 | Product page with options, prices, stock and label details | Tested | Integration tests, browser journey, also without JavaScript |
 | P4-03 | Business prices on the store, never shown to anyone else | Tested | Integration tests, browser journey |
 | P4-04 | Wishlist | Tested | Integration tests, browser journey |
-| P4-05 | Product reviews, checked by staff | Tested; writing one is Pending integration with orders | Integration tests; browser journey with a review placed in the database |
+| P4-05 | Product reviews, checked by staff | Tested | Integration tests, also for writing one after delivery; browser journey with a review placed in the database |
 | P4-06 | Contact, product question and feedback forms, with an Enquiries screen | Tested | Integration tests, browser journey |
 | P4-07 | PIN code check | Tested; courier Mocked | Integration tests, browser journey |
 | P4-08 | Email change, deleting documents, cancelling invitations | Tested; email Mocked | Integration tests, browser journey |
@@ -83,15 +83,38 @@ Known gaps, to be closed in later phases:
 | Gap | Planned for |
 |---|---|
 | The terms and privacy policy have pages, but no final text. Until they are published, consent is saved as version `draft-1`. | Owner and adviser, before launch |
-| Nobody can write a review yet, because only people who received a product may. | Phase 5 |
 | Page loading speed on phones (LCP) has not been measured. | Phase 8 |
-| A recall does not list the affected orders yet. | Phase 5 |
 | Staff answer a request for a copy of someone's data by hand. | Phase 7 exports |
 | Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
 
+## Phase 5: Checkout, payments and fulfilment
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P5-01 | Cart and checkout for guests, customers and businesses | Tested | Integration tests, browser journeys, also on a 360 px screen without JavaScript |
+| P5-02 | Online payment | Tested; provider Mocked, Razorpay Pending integration | Integration tests with repeated, forged, late and double payments; browser journey |
+| P5-03 | Cash on delivery confirmed by a phone code | Tested; SMS Mocked | Integration tests, browser journey |
+| P5-04 | Bank transfer for businesses, confirmed by staff | Tested | Integration tests, browser journey |
+| P5-05 | Quotes for large business orders | Tested | Integration tests, browser journey |
+| P5-06 | Dispatch by batch, tracking and delivery | Tested; courier Mocked, Shiprocket Pending integration | Integration tests, browser journey |
+| P5-07 | GST invoices, credit notes, packing slip, CSV export | Tested; format to be confirmed by the accountant | Unit and integration tests, browser journey |
+| P5-08 | Cancellations, returns with photos, and refunds with a second approver | Tested | Integration tests, browser journeys |
+| P5-09 | Emails and SMS with editable texts | Tested; SES and MSG91 Pending integration | Integration tests, messages read from the test folder |
+| P5-10 | Complaints with deadlines | Tested | Integration tests, browser journey |
+| P5-11 | Orders affected by a recall | Tested | Integration tests |
+
+Known gaps:
+
+| Gap | Planned for |
+|---|---|
+| Payments, courier, email and SMS use test versions. The adapters for the real providers are written when the accounts are open. | Before launch |
+| The browser cannot show the payment window of a real provider yet. | With the Razorpay account |
+| An order cannot be sent in parts. | When needed (A-044) |
+| Printing was checked on screen, not on paper. | Phase 8 |
+
 ## Later phases
 
-Phases 5 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phases 6 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 
@@ -99,8 +122,10 @@ Phases 5 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their 
 |---|---|
 | Licence status (GST, FSSAI, AYUSH-related) | Launch |
 | Target launch month | Dated schedule |
-| Dispatch state (admin panel, Settings), accounting software, e-invoicing | Invoices in Phase 5 |
-| Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Phase 5; apply early |
+| Company details, dispatch state and bank account (admin panel, Settings) | The first dispatch |
+| Accountant: GST on delivery, invoice at dispatch, signature on the invoice, e-invoicing, accounting software | The first real invoice |
+| Refund approval limit and quote limit: confirm the starting values in Settings | Launch |
+| Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Real payments, deliveries and messages; apply early |
 | Legal and compliance adviser: classification rules, HSN codes, policy texts | Before real products are published |
 | Final logo and product photos | Launch |
 

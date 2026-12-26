@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { change } from "@/lib/api/change";
 import type { FormState } from "@/lib/api/form";
 import { api } from "@/lib/api/server";
-import { COME_BACK } from "./come-back";
+import { COME_BACK, COME_BACK_SECONDS } from "./come-back";
 
 /** Saves a product or takes it out. A visitor is sent to log in first. */
 export async function setSaved(productId: string, save: boolean, _state: FormState, form: FormData): Promise<FormState> {
@@ -22,6 +22,6 @@ export async function setSaved(productId: string, save: boolean, _state: FormSta
   );
   if (status !== 401) return state;
   const jar = await cookies();
-  jar.set(COME_BACK, productId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 15 * 60 });
+  jar.set(COME_BACK, productId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: COME_BACK_SECONDS });
   redirect("/login");
 }

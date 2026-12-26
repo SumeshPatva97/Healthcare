@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           Skip to content
         </a>
         <SiteHeader menu={header} />
-        <main id="main" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+        <main id="main" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 print:max-w-none print:p-0">
           {children}
         </main>
         <SiteFooter menu={footer} />

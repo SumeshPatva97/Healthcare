@@ -22,6 +22,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <>
           <p><TextLink href="/forgot-password">Forgot your password?</TextLink></p>
           <p>New here? <TextLink href="/register">Create an account</TextLink></p>
+          <p>Ordered without an account? <TextLink href="/orders">Find your order</TextLink></p>
         </>
       }
     >

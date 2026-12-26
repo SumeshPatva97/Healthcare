@@ -30,7 +30,7 @@ const priceView = z
 const availability = z.enum(["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"]);
 const rating = z.object({ average: z.number(), count: z.number() }).nullable();
 const cardView = z
-  .object({ id: publicId, name: z.string(), slug: z.string(), brand: z.string(), herbal: z.boolean(), summary: z.string().nullable(), image: orNull(imageView), netQuantity: z.string(), variantCount: z.number(), from: priceView, availability, rating })
+  .object({ id: publicId, name: z.string(), slug: z.string(), brand: z.string(), herbal: z.boolean(), summary: z.string().nullable(), image: orNull(imageView), netQuantity: z.string(), variantCount: z.number(), /** The only choice, or null when there are several. */ variantId: publicId.nullable(), from: priceView, availability, rating })
   .openapi("ProductCard");
 const text = z.string().nullable();
 const productView = z
@@ -99,7 +99,7 @@ export async function loadCards(tx: Transaction, buyer: Buyer, ids: bigint[]) {
     if (!row || !cheapest) return [];
     return [{
       id: row.publicId, name: row.name, slug: row.slug, brand: row.brandName, herbal: row.regulatoryClass.herbal, summary: row.summary,
-      image: row.media[0] ? showImage(row.media[0].asset) : null, netQuantity: cheapest.variant.netQuantity, variantCount: offers.length, from: cheapest.price,
+      image: row.media[0] ? showImage(row.media[0].asset) : null, netQuantity: cheapest.variant.netQuantity, variantCount: offers.length, variantId: offers.length === 1 ? cheapest.variant.publicId : null, from: cheapest.price,
       availability: (["IN_STOCK", "LOW_STOCK"] as const).find((state) => offers.some((offer) => offer.state === state)) ?? ("OUT_OF_STOCK" as const),
       rating: ratings.get(id) ?? null,
     }];

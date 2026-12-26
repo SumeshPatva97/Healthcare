@@ -133,6 +133,24 @@ Approved when the owner asked for Phase 1 to start.
 | A-042 | Accounts | A new email address needs the current password, then a link sent to the new address, then the password again. The old address is told each time. | A stolen session or a mistyped address cannot take over an account. |
 | A-043 | Businesses | Invitations end after 30 days. The owner sees every address they invited, with no sign of whether it has an account. A declined invitation stays in the list as open. | Nobody can use invitations to find out who is a customer. |
 
+## Technical defaults chosen in Phase 5
+
+| ID | Area | Decision | Reason |
+|---|---|---|---|
+| A-044 | Orders | An order has one payment and is sent as a whole, in one shipment. Delivery charges and limits are settings, not tables. | Covers the first release without half-sent and half-paid orders. Split shipments can be added later. |
+| A-045 | Tax | The delivery charge takes the highest GST rate among the goods in the order and uses SAC 996812. The place of supply is the delivery state. Discounts lower the taxable value. | Delivery belongs to the goods. The accountant must confirm this. |
+| A-046 | Numbers | Order numbers are random, such as `HE-7K3M-Q2XD`. Invoices run in order for each financial year: `HE/26-27/000001`, and credit notes `HC/26-27/000001`. | Order numbers do not reveal how much is sold. Tax documents need a continuous series. |
+| A-047 | Invoices | The invoice is a page made for printing, with the browser's "Save as PDF". No PDF library is used. | One layout to maintain. Can be revisited if invoices must be attached to emails. |
+| A-048 | Guests | A guest opens an order with a private link sent by email. "Find your order" sends the link again and never says whether an order exists. | No account needed, and order numbers cannot be used to look up strangers. |
+| A-049 | Payments | Only a signed message from the provider marks an order as paid, or the worker asking the provider. The buyer's browser never does. A late payment confirms the order if the stock is still there, and is refunded otherwise. After a second payment or a wrong amount, staff are told to give it back in the provider's dashboard. | A changed browser request cannot create a paid order. |
+| A-050 | Refunds | Refunds above the limit need a second person. The limit counts all refunds of an order together. A cancellation by the buyer before dispatch is refunded without approval. A refund the bank sends back is then paid by hand. | A large refund cannot be split into small ones. |
+| A-051 | Refunds | Bank details for a manual refund are encrypted, shown only to people who may approve refunds, and deleted after payment. Each viewing is recorded. | Limits who sees bank details. |
+| A-052 | Messages | Every message is saved with the change that causes it and sent by the worker. Five retries over about five hours, then staff see it as failed and can send it again. | A crash cannot lose a message. In rare cases one can arrive twice. |
+| A-053 | Messages | SMS is sent only for confirmed, dispatched and refunded orders, and for codes. SMS texts carry no links. | Every SMS costs money and its text must be registered. |
+| A-054 | Complaints | A complaint gets a number and two deadlines: 48 hours to acknowledge and one month to solve. A new reply from the customer opens it again. | Completes A-015. |
+| A-055 | Settings | Figures that had no decision yet start at: quote needed for business orders above ₹50,000 before GST, refund approval above ₹2,000, stock held three days for a bank transfer, business delivery ₹100 for the first kilogram and ₹20 for each one after it. All can be changed in Settings. | The store must work before each value is decided. |
+| A-056 | Privacy | A deletion request is refused while an order, return, refund or complaint is open. Afterwards orders and invoices keep the name and address on them, and carts, messages and complaints are removed. | Tax records stay complete (R-003). |
+
 ## Open questions
 
 ### Details needed from the owner (no default possible)
@@ -141,9 +159,10 @@ Approved when the owner asked for Phase 1 to start.
 |---|---|---|
 | Q-002a | Status of GST, FSSAI and AYUSH-related licences: held, applied for or not yet? | Before launch (launch blocker) |
 | Q-005a | Target launch month. | Before the schedule is dated |
-| Q-006a | Is there an existing payment provider account? | Phase 5; apply early |
-| Q-009a | Dispatch state (set it in the admin panel under Settings), accounting software, and whether e-invoicing applies (confirm with accountant). | Phase 5 invoices |
-| Q-010a | Refund amount above which approval is required. | Phase 5 |
+| Q-006a | Is there an existing payment provider account? The store runs with test payments until there is one. | Before launch; apply early |
+| Q-009a | Dispatch state (set it in the admin panel under Settings), accounting software, and whether e-invoicing applies (confirm with accountant). | Before the first real invoice |
+| Q-010a | Confirm or change the starting values in A-055, above all the refund approval limit. | Before launch |
+| Q-011a | Accountant: confirm the GST treatment of delivery (A-045), issuing the invoice at dispatch, and whether the printed invoice needs a signature. | Before the first real invoice |
 
 ## Risks and blockers
 

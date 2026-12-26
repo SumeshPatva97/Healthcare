@@ -5,12 +5,12 @@ import { busyTransaction } from "../../lib/transactions.js";
 import { staffActor } from "../access/actor.js";
 import { diff, writeAudit } from "../audit/audit.js";
 import { refreshSellUntil } from "../stock/shelf-life.js";
-import { businessSettings, readSetting, stockSettings } from "./settings.js";
+import { businessSettings, checkoutSettings, readSetting, stockSettings } from "./settings.js";
 
-const settingsView = z.object({ stock: stockSettings, business: businessSettings }).openapi("Settings");
+const settingsView = z.object({ stock: stockSettings, business: businessSettings, checkout: checkoutSettings }).openapi("Settings");
 
 export function settingsRoutes({ db }: Services): RouteDefinition[] {
-  const load = async (tx: Transaction) => ({ stock: await readSetting(tx, "stock"), business: await readSetting(tx, "business") });
+  const load = async (tx: Transaction) => ({ stock: await readSetting(tx, "stock"), business: await readSetting(tx, "business"), checkout: await readSetting(tx, "checkout") });
   return [
     defineRoute({
       method: "get",
@@ -25,11 +25,11 @@ export function settingsRoutes({ db }: Services): RouteDefinition[] {
       path: "/v1/admin/settings",
       summary: "Change business settings. New shelf life limits apply to existing batches at once.",
       access: { kind: "staff", permission: "settings:update" },
-      body: z.object({ stock: stockSettings.optional(), business: businessSettings.optional() }).refine(({ stock, business }) => stock || business, "Nothing to change."),
+      body: z.object({ stock: stockSettings.optional(), business: businessSettings.optional(), checkout: checkoutSettings.optional() }).refine(({ stock, business, checkout }) => stock || business || checkout, "Nothing to change."),
       responses: { 200: { description: "Saved", schema: settingsView } },
       handler: ({ staff, body, meta }) =>
         busyTransaction(db, async (tx) => {
-          for (const key of ["stock", "business"] as const) {
+          for (const key of ["stock", "business", "checkout"] as const) {
             const value = body[key];
             if (!value) continue;
             const changes = diff(await readSetting(tx, key), value);

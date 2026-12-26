@@ -2,11 +2,14 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { addDays, indiaDate, toDay } from "../../lib/dates.js";
 import type { Services } from "../../lib/services.js";
 import { publishScheduledPages } from "../cms/pages.js";
+import { cleanOutbox, sendOutbox } from "../notifications/outbox.js";
+import { cleanCheckout, closeUnpaidOrders, findMissedPayments, sendRefunds } from "../orders/jobs.js";
+import { expireQuotes } from "../quotes/quotes.js";
+import { removeUnusedPhotos } from "../returns/photos.js";
 import { readSetting } from "../settings/settings.js";
 import { findStockDifferences, releaseExpiredReservations } from "../stock/stock.js";
 
-type JobServices = Pick<Services, "db" | "logger">;
-export type Job = { name: string; everySeconds: number; run(services: JobServices): Promise<Prisma.InputJsonObject> };
+export type Job = { name: string; everySeconds: number; run(services: Services): Promise<Prisma.InputJsonObject> };
 
 const MINUTE = 60;
 export const JOBS: Job[] = [
@@ -19,6 +22,16 @@ export const JOBS: Job[] = [
     name: "expired-reservations",
     everySeconds: 30,
     run: async ({ db }) => ({ released: await releaseExpiredReservations(db) }),
+  },
+  { name: "messages", everySeconds: 5, run: (services) => sendOutbox(services) },
+  { name: "unpaid-orders", everySeconds: 30, run: closeUnpaidOrders },
+  { name: "refunds", everySeconds: 20, run: sendRefunds },
+  { name: "missed-payments", everySeconds: 10 * MINUTE, run: findMissedPayments },
+  { name: "expired-quotes", everySeconds: 60 * MINUTE, run: async ({ db }) => ({ expired: await expireQuotes(db) }) },
+  {
+    name: "clean-up",
+    everySeconds: 24 * 60 * MINUTE,
+    run: async (services) => ({ ...(await cleanCheckout(services)), messages: await cleanOutbox(services.db), photos: await removeUnusedPhotos(services) }),
   },
   {
     name: "stock-check",
@@ -49,7 +62,7 @@ const STUCK_MS = 10 * 60_000;
  * Runs a job if it is due and no other worker has taken it. The claim is one update,
  * so two workers can run side by side. Returns false when there was nothing to do.
  */
-export async function runIfDue(services: JobServices, job: Job, now = new Date()): Promise<boolean> {
+export async function runIfDue(services: Services, job: Job, now = new Date()): Promise<boolean> {
   const { db, logger } = services;
   await db.jobRun.createMany({ data: [{ name: job.name, startedAt: new Date(0), finishedAt: new Date(0) }], skipDuplicates: true });
   const claimed = await db.jobRun.updateMany({

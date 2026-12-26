@@ -17,7 +17,7 @@ export default async function RecallsPage({ searchParams }: PageProps<"/stock/re
     <div className="space-y-6">
       <PageTitle>Recalls</PageTitle>
       <StockTabs current="/stock/recalls" recalls />
-      <p className="text-muted">To recall a batch, open it and choose Recall. The list of affected orders is added with orders in Phase 5.</p>
+      <p className="text-muted">To recall a batch, open it and choose Recall. Open a recall to see who bought it.</p>
       <DataTable
         caption="Recalled batches"
         rows={recalls.data}
@@ -25,6 +25,7 @@ export default async function RecallsPage({ searchParams }: PageProps<"/stock/re
         empty="No batch has been recalled."
         columns={[
           { header: "Batch", cell: (row) => <Link href={`/stock/batches/${row.batch.id}`} className={`${textLink} font-mono`}>{row.batch.batchNumber}</Link> },
+          { header: "Orders", cell: (row) => <Link href={`/stock/recalls/${row.id}`} className={textLink}>Affected orders<span className="sr-only"> of batch {row.batch.batchNumber}</span></Link> },
           { header: "Product", cell: (row) => `${row.batch.variant.product}, ${row.batch.variant.name}` },
           { header: "Reason", cell: (row) => row.reason },
           { header: "By", cell: (row) => row.by },

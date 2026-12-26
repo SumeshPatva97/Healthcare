@@ -48,11 +48,31 @@ export async function reserveStock(tx: Transaction, { reference, items, expiresA
   }
 }
 
-/** Gives held stock back. Safe to call twice: only reservations that are still active count. */
+/** Units held under a reference, and still promised to it. */
+export async function heldUnits(tx: Transaction, reference: string): Promise<number> {
+  const { _sum } = await tx.stockReservation.aggregate({ where: { reference, status: { in: ["ACTIVE", "CONFIRMED"] } }, _sum: { quantity: true } });
+  return _sum.quantity ?? 0;
+}
+
+/** Keeps held stock for an order until it is dispatched or cancelled. */
+export const confirmReservations = (tx: Transaction, reference: string) => tx.stockReservation.updateMany({ where: { reference, status: "ACTIVE" }, data: { status: "CONFIRMED" } });
+
+/** Takes an order's units out of stock and returns the batches they came from. */
+export async function takeStock(tx: Transaction, { reference, orderNumber, staffId }: { reference: string; orderNumber: string; staffId: bigint }) {
+  const rows = await tx.stockReservation.findMany({ where: { reference, status: "CONFIRMED" }, include: { level: { include: { batch: true } } }, orderBy: { levelId: "asc" } });
+  for (const { id, levelId, quantity } of rows) {
+    await tx.stockLevel.update({ where: { id: levelId }, data: { onHand: { decrement: quantity }, reserved: { decrement: quantity } } });
+    await tx.stockMovement.create({ data: { levelId, type: "SALE", quantity: -quantity, reference: orderNumber, staffId } });
+    await tx.stockReservation.update({ where: { id }, data: { status: "USED" } });
+  }
+  return rows;
+}
+
+/** Gives held stock back. Safe to call twice: units that were already given back or dispatched do not count. */
 export async function releaseStock(tx: Transaction, reference: string, status: "RELEASED" | "EXPIRED"): Promise<number> {
-  const onlyExpired = status === "EXPIRED" ? Prisma.sql`AND expires_at <= ${new Date()}` : Prisma.empty;
+  const which = status === "EXPIRED" ? Prisma.sql`status = 'ACTIVE' AND expires_at <= ${new Date()}` : Prisma.sql`status IN ('ACTIVE', 'CONFIRMED')`;
   const rows = await tx.$queryRaw<{ id: bigint; level_id: bigint; quantity: bigint | number }[]>`
-    SELECT id, level_id, quantity FROM stock_reservations WHERE reference = ${reference} AND status = 'ACTIVE' ${onlyExpired} ORDER BY level_id FOR UPDATE`;
+    SELECT id, level_id, quantity FROM stock_reservations WHERE reference = ${reference} AND ${which} ORDER BY level_id FOR UPDATE`;
   for (const row of rows) {
     await tx.stockLevel.update({ where: { id: row.level_id }, data: { reserved: { decrement: Number(row.quantity) } } });
     await tx.stockReservation.update({ where: { id: row.id }, data: { status } });

@@ -6,6 +6,7 @@ import type { HealthCheck } from "./dependencies.js";
 import type { DocumentStore } from "./document-store.js";
 import type { MediaStore } from "./media-store.js";
 import type { Messenger } from "./messenger.js";
+import type { PaymentProvider } from "./payments.js";
 import type { RateLimiter } from "./rate-limit.js";
 
 export type Database = PrismaClient;
@@ -19,6 +20,7 @@ export type Services = {
   documents: DocumentStore;
   media: MediaStore;
   courier: Courier;
+  payments: PaymentProvider;
   rateLimiter: RateLimiter;
   health: { database: HealthCheck; redis: HealthCheck };
   config: {

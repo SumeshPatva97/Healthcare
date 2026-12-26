@@ -8,7 +8,7 @@ import { parseSetCookie } from "./set-cookie";
 // The browser talks only to this website. This file passes its login on to the API and brings new cookies back.
 
 const CSRF_COOKIE = /^(?:__Host-)?healtheasy_customer_csrf$/;
-const OWN_COOKIE = /^(?:__Host-)?healtheasy_customer(?:_csrf)?$/;
+export const OWN_COOKIE = /^(?:__Host-)?healtheasy_(?:cart|customer|customer_csrf)$/;
 
 /** The load balancer adds the visitor's address at the end. Earlier entries can be invented by the visitor. */
 export const clientIp = (forwardedFor: string | null) => forwardedFor?.split(",").at(-1)?.trim() ?? "";

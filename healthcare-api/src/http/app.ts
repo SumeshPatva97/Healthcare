@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { Services } from "../lib/services.js";
+import { cartRoutes } from "../modules/cart/store-routes.js";
 import { importRoutes } from "../modules/catalogue/import-routes.js";
 import { productRoutes } from "../modules/catalogue/product-routes.js";
 import { storeCatalogueRoutes } from "../modules/catalogue/store-routes.js";
@@ -16,14 +17,26 @@ import { customerAuthRoutes } from "../modules/customers/auth-routes.js";
 import { deliveryRoutes } from "../modules/delivery/store-routes.js";
 import { enquiryAdminRoutes } from "../modules/enquiries/admin-routes.js";
 import { enquiryStoreRoutes } from "../modules/enquiries/store-routes.js";
+import { grievanceAdminRoutes } from "../modules/grievances/admin-routes.js";
+import { grievanceStoreRoutes } from "../modules/grievances/store-routes.js";
 import { healthRoutes } from "../modules/health/routes.js";
+import { invoiceAdminRoutes } from "../modules/invoices/admin-routes.js";
 import { mediaRoutes } from "../modules/media/routes.js";
+import { notificationAdminRoutes } from "../modules/notifications/admin-routes.js";
+import { orderAdminRoutes } from "../modules/orders/admin-routes.js";
+import { orderStoreRoutes } from "../modules/orders/store-routes.js";
 import { organisationAdminRoutes } from "../modules/organisations/admin-routes.js";
 import { businessApplicationRoutes } from "../modules/organisations/store-routes.js";
+import { paymentAdminRoutes } from "../modules/payments/admin-routes.js";
+import { webhookRoutes } from "../modules/payments/webhook-routes.js";
 import { pricingRoutes } from "../modules/pricing/routes.js";
 import { taxRoutes } from "../modules/pricing/tax-routes.js";
 import { privacyAdminRoutes } from "../modules/privacy/admin-routes.js";
 import { privacyStoreRoutes } from "../modules/privacy/store-routes.js";
+import { quoteAdminRoutes } from "../modules/quotes/admin-routes.js";
+import { quoteStoreRoutes } from "../modules/quotes/store-routes.js";
+import { returnAdminRoutes } from "../modules/returns/admin-routes.js";
+import { returnStoreRoutes } from "../modules/returns/store-routes.js";
 import { reviewAdminRoutes } from "../modules/reviews/admin-routes.js";
 import { reviewStoreRoutes } from "../modules/reviews/store-routes.js";
 import { settingsRoutes } from "../modules/settings/routes.js";
@@ -66,6 +79,19 @@ export function allRoutes(services: Services): RouteDefinition[] {
     settingsRoutes,
     reviewAdminRoutes,
     enquiryAdminRoutes,
+    cartRoutes,
+    orderStoreRoutes,
+    quoteStoreRoutes,
+    returnStoreRoutes,
+    grievanceStoreRoutes,
+    orderAdminRoutes,
+    paymentAdminRoutes,
+    invoiceAdminRoutes,
+    quoteAdminRoutes,
+    returnAdminRoutes,
+    grievanceAdminRoutes,
+    notificationAdminRoutes,
+    webhookRoutes,
   ].flatMap((routes) => routes(services));
 }
 

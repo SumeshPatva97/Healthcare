@@ -6,19 +6,23 @@ import { Button } from "./button";
 import { Field } from "./field";
 import { CheckboxField, SelectField, TextAreaField } from "./more-fields";
 
-const FormContext = createContext<FormState>({});
+export const FormContext = createContext<FormState>({});
 export const useFormResult = () => useContext(FormContext);
 
 type ActionFormProps = {
   action: FormAction;
-  submitLabel: string;
+  submitLabel: ReactNode;
   variant?: ComponentProps<typeof Button>["variant"];
   children?: ReactNode;
   className?: string;
+  /** Leaves all checks to the API, for a form with parts that can be hidden. */
+  noValidate?: boolean;
+  /** Where to go next, shown after a success. */
+  done?: ReactNode;
 };
 
 /** A form that shows progress, puts errors next to their fields and asks for a 2FA code when the action needs one. */
-export function ActionForm({ action, submitLabel, variant, children, className = "space-y-5" }: ActionFormProps) {
+export function ActionForm({ action, submitLabel, variant, children, className = "space-y-5", noValidate, done }: ActionFormProps) {
   const [state, submitAction, pending] = useActionState(action, {});
   const form = useRef<HTMLFormElement>(null);
 
@@ -29,13 +33,13 @@ export function ActionForm({ action, submitLabel, variant, children, className =
 
   return (
     <FormContext value={state}>
-      <form ref={form} action={submitAction} className={className}>
+      <form ref={form} action={submitAction} className={className} noValidate={noValidate}>
         {children}
         {(state.needsCode || state.fields?.twoFactorCode) && (
           <Field label="Two-factor code" name="twoFactorCode" required autoComplete="one-time-code" error={state.fields?.twoFactorCode} hint="Open your authenticator app and enter the current code." />
         )}
         <p role="status" className={state.message ? (state.ok ? "text-success" : "text-danger") : "sr-only"}>
-          {state.message}
+          {state.message} {state.ok && done}
         </p>
         <Button type="submit" variant={variant} loading={pending}>
           {pending ? "Please wait" : submitLabel}

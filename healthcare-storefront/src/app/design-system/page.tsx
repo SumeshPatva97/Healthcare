@@ -8,7 +8,7 @@ import type { ProductCardData } from "@/lib/catalogue";
 export const metadata: Metadata = { title: "Design system", robots: { index: false } };
 
 const price = { mrpPaise: 249900, pricePaise: 219900, beforeDiscountPaise: 219900, taxIncluded: true, taxRateBasisPoints: 1800, minQuantity: 1, multiple: 1, breaks: [] };
-const sample = { slug: "sample", brand: "Sample brand", herbal: false, summary: null, image: null, netQuantity: "1 kg", variantCount: 1, from: price, availability: "IN_STOCK", rating: null } as const;
+const sample = { slug: "sample", brand: "Sample brand", herbal: false, summary: null, image: null, netQuantity: "1 kg", variantCount: 1, variantId: null, from: price, availability: "IN_STOCK", rating: null } as const;
 const samples: ProductCardData[] = [
   { ...sample, id: "1", name: "Sample whey protein", rating: { average: 4.5, count: 12 } },
   { ...sample, id: "2", name: "Sample herbal tablets", herbal: true, netQuantity: "60 tablets", from: { ...price, mrpPaise: 34950, pricePaise: 34950 } },

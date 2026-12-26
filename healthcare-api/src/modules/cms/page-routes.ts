@@ -59,7 +59,7 @@ const include = {
 } satisfies Prisma.PageInclude;
 type Row = Prisma.PageGetPayload<{ include: typeof include }>;
 /** Addresses the website uses itself. A page there would never be seen. */
-const TAKEN = new Set(["account", "articles", "cart", "categories", "check-email", "checkout", "design-system", "forgot-password", "login", "newsletter", "policies", "preview", "products", "register", "reset-password", "search", "two-factor", "verify-email"]);
+const TAKEN = new Set(["account", "articles", "cart", "categories", "check-email", "checkout", "complaints", "confirm-email", "delivery", "design-system", "forgot-password", "login", "newsletter", "orders", "policies", "preview", "products", "register", "reset-password", "search", "two-factor", "verify-email"]);
 function assertFree(kind: PageKind, address: string): void {
   if (kind === "PAGE" && TAKEN.has(address)) throw fieldError("slug", "The website already uses this address. Choose another.");
 }

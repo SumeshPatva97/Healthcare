@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
 export type Email = { to: string; subject: string; text: string };
-export type Sms = { to: string; text: string };
+/** `dltTemplateId` is the ID that Indian telecom rules ask for with each approved text. */
+export type Sms = { to: string; text: string; dltTemplateId?: string };
 
-/** Amazon SES and MSG91 adapters arrive in Phase 5. */
+/** The Amazon SES and MSG91 adapters arrive with their accounts. */
 export type Messenger = {
   email(message: Email): Promise<void>;
   sms(message: Sms): Promise<void>;

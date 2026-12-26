@@ -1,14 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Price } from "@/components/catalogue/price";
 import { QuantityPrices } from "@/components/catalogue/quantity-prices";
 import { ProductCard } from "@/components/product-card";
 import type { ProductCardData, StorePrice } from "@/lib/catalogue";
 import { formatPaise, savedPercent } from "@/lib/money";
 
+vi.mock("server-only", () => ({}));
+
 const retail: StorePrice = { mrpPaise: 249900, pricePaise: 219900, beforeDiscountPaise: 219900, taxIncluded: true, taxRateBasisPoints: 1800, minQuantity: 1, multiple: 1, breaks: [] };
 const business: StorePrice = { ...retail, pricePaise: 150000, beforeDiscountPaise: 150000, taxIncluded: false };
-const product: ProductCardData = { id: "1", name: "Sample", slug: "sample", brand: "Brand", herbal: false, summary: null, image: null, netQuantity: "1 kg", variantCount: 1, from: retail, availability: "IN_STOCK", rating: null };
+const product: ProductCardData = { id: "1", name: "Sample", slug: "sample", brand: "Brand", herbal: false, summary: null, image: null, netQuantity: "1 kg", variantCount: 1, variantId: "v1", from: retail, availability: "IN_STOCK", rating: null };
 
 describe("money", () => {
   it("uses Indian grouping and shows paise only when needed", () => {
@@ -63,5 +65,14 @@ describe("ProductCard", () => {
     const { container } = render(<ProductCard product={{ ...product, variantCount: 3 }} />);
     expect(container).toHaveTextContent("3 options");
     expect(container).toHaveTextContent("From ₹2,199");
+  });
+
+  it("offers the cart only when there is one option and it can be bought", () => {
+    const { rerender } = render(<ProductCard product={product} />);
+    expect(screen.getByRole("button", { name: "Add to cart: Sample" })).toBeInTheDocument();
+    rerender(<ProductCard product={{ ...product, availability: "OUT_OF_STOCK" }} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<ProductCard product={{ ...product, variantCount: 3, variantId: null }} />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
