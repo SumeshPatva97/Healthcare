@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-26. Current phase: **5, Checkout, payments and fulfilment**, approved by the owner on 2026-12-26.
+Updated 2026-12-26. Current phase: **6, Leads and CRM**, approved by the owner on 2026-12-26.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -21,9 +21,9 @@ Nothing is production verified yet.
 | P1-09 | Design tokens for both themes | Tested | 64 colour pairs meet WCAG AA targets |
 | P1-10 | Storefront shell and core components | Tested | Component tests, screenshots |
 | P1-11 | Admin shell with live system status | Tested | Component tests, live run |
-| P1-12 | Automated checks on GitHub | Implemented | Runs on every push to https://github.com/SumeshPatva97/Healthcare (public) |
+| P1-12 | Automated checks on GitHub | Tested | Passed for pull request 1 and for `main` at https://github.com/SumeshPatva97/Healthcare (public). They run on pull requests and on `main`. |
 
-The owner approved the design on 2026-12-25. Remaining in Phase 1: a passing run for P1-12.
+The owner approved the design on 2026-12-25.
 
 ## Phase 2: Database, login, roles and audit
 
@@ -70,7 +70,7 @@ The owner approved Phase 3 on 2026-12-25.
 | P4-03 | Business prices on the store, never shown to anyone else | Tested | Integration tests, browser journey |
 | P4-04 | Wishlist | Tested | Integration tests, browser journey |
 | P4-05 | Product reviews, checked by staff | Tested | Integration tests, also for writing one after delivery; browser journey with a review placed in the database |
-| P4-06 | Contact, product question and feedback forms, with an Enquiries screen | Tested | Integration tests, browser journey |
+| P4-06 | Contact, product question and feedback forms, with an Enquiries screen (leads since Phase 6) | Tested | Integration tests, browser journey |
 | P4-07 | PIN code check | Tested; courier Mocked | Integration tests, browser journey |
 | P4-08 | Email change, deleting documents, cancelling invitations | Tested; email Mocked | Integration tests, browser journey |
 | P4-09 | Sitemap, robots file, canonical addresses and structured data | Tested | Component tests, browser journey |
@@ -112,9 +112,29 @@ Known gaps:
 | An order cannot be sent in parts. | When needed (A-044) |
 | Printing was checked on screen, not on paper. | Phase 8 |
 
+## Phase 6: Leads and CRM
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P6-01 | Leads from the store's forms and business applications, one open lead per person | Tested | Integration tests, also with messages that arrive together; browser journey |
+| P6-02 | Old enquiries moved to leads | Tested | Migration run on a separate database with old messages |
+| P6-03 | Lead list, manual entry, status, notes, history and assignment | Tested | Integration tests, browser journey, also on a 360 px screen without JavaScript |
+| P6-04 | One reminder per lead, with an email when it is due | Tested; SES Pending integration | Integration tests, message read from the test folder |
+| P6-05 | Conversion to a customer or business account | Tested | Integration tests, browser journey |
+| P6-06 | Employees see only their own leads | Tested | Integration tests, browser journey |
+| P6-07 | Customer records, and blocking an account | Tested | Integration tests, browser journey |
+| P6-08 | Newsletter sign-ups as leads, if turned on in Settings | Tested | Integration tests |
+
+Known gaps:
+
+| Gap | Planned for |
+|---|---|
+| A blocked person can still order as a guest or register with another email. | When needed |
+| Pipeline board, call records, automatic assignment, merging and campaigns. | Release 2 |
+
 ## Later phases
 
-Phases 6 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phases 7 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 

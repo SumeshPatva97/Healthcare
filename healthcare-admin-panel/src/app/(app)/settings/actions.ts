@@ -35,3 +35,6 @@ export const saveCheckoutSettings = async (_state: FormState, form: FormData): P
   };
   return save(form, () => api.PATCH("/v1/admin/settings", { body: { checkout } }), "Checkout rules saved.");
 };
+
+export const saveLeadSettings = async (_state: FormState, form: FormData): Promise<FormState> =>
+  save(form, () => api.PATCH("/v1/admin/settings", { body: { leads: { fromNewsletter: form.has("leads.fromNewsletter") } } }), "Lead settings saved.");

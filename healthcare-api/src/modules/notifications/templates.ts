@@ -1,4 +1,4 @@
-/** Every message the system sends about orders, quotes and complaints. The texts are added below each key. */
+/** Every message the system sends about orders, quotes, complaints and leads. The texts are added below each key. */
 export const TEMPLATE_KEYS = [
   "order.confirmed",
   "order.awaiting_transfer",
@@ -23,6 +23,10 @@ export const TEMPLATE_KEYS = [
   "staff.new_quote",
   "staff.new_return",
   "staff.new_grievance",
+  // To the employee who looks after the lead, or to the team when nobody does.
+  "staff.lead_message",
+  "staff.lead_assigned",
+  "staff.lead_reminder",
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 export type Channel = "EMAIL" | "SMS";
@@ -30,7 +34,7 @@ export type Channel = "EMAIL" | "SMS";
 /** Values that a text may use, with the explanation staff see. */
 export const PLACEHOLDERS = {
   number: "Number of the order, quote or complaint",
-  name: "Name of the buyer",
+  name: "Name of the buyer or lead",
   total: "Order total",
   amount: "Amount of the refund",
   link: "Link to the page about it",
@@ -219,6 +223,21 @@ export const TEMPLATES: Record<TemplateKey, Template> = {
     label: "To the team: complaint waiting for an answer",
     placeholders: ["number", "link", "resolveBy"],
     email: { subject: "Complaint {{number}} needs an answer", body: "Complaint {{number}} is new or has a new reply. It must be settled by {{resolveBy}}.\n\n{{link}}" },
+  },
+  "staff.lead_message": {
+    label: "To the team: new lead, or a new message from one",
+    placeholders: ["name", "link"],
+    email: { subject: "{{name}} is waiting for an answer", body: "{{name}} has contacted us.\n\nRead the message:\n{{link}}" },
+  },
+  "staff.lead_assigned": {
+    label: "To an employee: lead assigned",
+    placeholders: ["name", "link"],
+    email: { subject: "You now look after {{name}}", body: "The lead {{name}} was assigned to you.\n\n{{link}}" },
+  },
+  "staff.lead_reminder": {
+    label: "To an employee: follow-up is due",
+    placeholders: ["name", "link", "reason"],
+    email: { subject: "Follow up with {{name}}", body: "It is time to follow up with {{name}}.\n\nNote: {{reason}}\n\n{{link}}" },
   },
 };
 

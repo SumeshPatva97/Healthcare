@@ -9566,6 +9566,7 @@ export interface paths {
                         stock?: components["schemas"]["StockSettings"];
                         business?: components["schemas"]["BusinessSettings"];
                         checkout?: components["schemas"]["CheckoutSettings"];
+                        leads?: components["schemas"]["LeadSettings"];
                     };
                 };
             };
@@ -9758,21 +9759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/enquiries": {
+    "/v1/admin/leads": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Messages sent through forms in the store, newest first */
+        /** Leads, newest first. With a reminder filter: earliest reminder first */
         get: {
             parameters: {
                 query?: {
                     page?: number;
                     pageSize?: number;
                     q?: string;
-                    status?: "OPEN" | "ANSWERED";
+                    status?: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "QUALIFIED" | "LOST" | "CONVERTED";
+                    source?: "CONTACT_FORM" | "PRODUCT_FORM" | "FEEDBACK_FORM" | "BUSINESS_APPLICATION" | "NEWSLETTER" | "PHONE" | "WALK_IN" | "REFERRAL" | "EVENT" | "OTHER";
+                    assigned?: "me" | "none";
+                    waiting?: "true";
+                    followUp?: "due" | "planned";
+                    open?: "true";
                 };
                 header?: never;
                 path?: never;
@@ -9780,14 +9786,562 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Only messages this employee may see */
+                /** @description Only leads this employee may see */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            data: components["schemas"]["Enquiry"][];
+                            data: components["schemas"]["LeadRow"][];
+                            meta: {
+                                page: number;
+                                pageSize: number;
+                                total: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a lead by hand. When the person already has an open lead, only with `anyway` */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        email: string | null;
+                        phone: string | null;
+                        company: string | null;
+                        /** Format: uuid */
+                        productId: string | null;
+                        /** @enum {string} */
+                        source: "PHONE" | "WALK_IN" | "REFERRAL" | "EVENT" | "OTHER";
+                        note: string | null;
+                        anyway: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added. An employee who sees only their own records looks after it. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One lead with its history, other leads of the same person and accounts that match */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The lead */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a lead and its history: spam, or a person without an account who asks for it */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Correct the details of a lead. `updatedAt` is the one the employee was looking at */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        email: string | null;
+                        phone: string | null;
+                        company: string | null;
+                        /** Format: uuid */
+                        productId: string | null;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a note to the history */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the status. A lost lead needs a reason, and can be opened again */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "QUALIFIED" | "LOST";
+                        reason: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the reminder. It replaces the open one */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        at: string;
+                        note: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}/follow-up/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the open reminder */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        note: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a lead to an employee, or to nobody */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        employeeId: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/leads/{id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a lead as won and link the account that belongs to it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string | null;
+                        /** Format: uuid */
+                        organisationId: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Converted. The history stays. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lead"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers with an account, newest first */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                    q?: string;
+                    status?: "ACTIVE" | "DISABLED";
+                    kind?: "business" | "retail";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Only customers this employee may see */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CustomerRow"][];
                             meta: {
                                 page: number;
                                 pageSize: number;
@@ -9815,21 +10369,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/enquiries/{id}": {
+    "/v1/admin/customers/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Mark a message as answered, or open it again */
-        patch: {
+        /** One customer with their newest orders, leads and complaints */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -9838,21 +10386,15 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        answered: boolean;
-                    };
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Saved */
+                /** @description The customer */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Enquiry"];
+                        "application/json": components["schemas"]["CustomerForStaff"];
                     };
                 };
                 /** @description Any failure */
@@ -9866,9 +10408,15 @@ export interface paths {
                 };
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
-    "/v1/admin/enquiries/{id}/assign": {
+    "/v1/admin/customers/{id}/block": {
         parameters: {
             query?: never;
             header?: never;
@@ -9877,7 +10425,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Give a message to an employee, or to nobody */
+        /** Block an account and end its sessions */
         post: {
             parameters: {
                 query?: never;
@@ -9890,19 +10438,65 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** Format: uuid */
-                        employeeId: string | null;
+                        reason: string;
                     };
                 };
             };
             responses: {
-                /** @description Saved */
+                /** @description Blocked */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Enquiry"];
+                        "application/json": components["schemas"]["CustomerForStaff"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/customers/{id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a blocked customer log in again */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unblocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerForStaff"];
                     };
                 };
                 /** @description Any failure */
@@ -14092,7 +14686,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance";
+                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
                     channel: "EMAIL" | "SMS";
                 };
                 cookie?: never;
@@ -14135,7 +14729,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance";
+                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
                     channel: "EMAIL" | "SMS";
                 };
                 cookie?: never;
@@ -15536,6 +16130,7 @@ export interface components {
             stock: components["schemas"]["StockSettings"];
             business: components["schemas"]["BusinessSettings"];
             checkout: components["schemas"]["CheckoutSettings"];
+            leads: components["schemas"]["LeadSettings"];
         };
         StockSettings: {
             minShelfPercent: number;
@@ -15570,6 +16165,9 @@ export interface components {
             returnDays: number;
             refundApprovalPaise: number;
         };
+        LeadSettings: {
+            fromNewsletter: boolean;
+        };
         ReviewForStaff: {
             /** Format: uuid */
             id: string;
@@ -15593,15 +16191,17 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        Enquiry: {
+        LeadRow: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "CONTACT" | "PRODUCT" | "FEEDBACK";
+            source: "CONTACT_FORM" | "PRODUCT_FORM" | "FEEDBACK_FORM" | "BUSINESS_APPLICATION" | "NEWSLETTER" | "PHONE" | "WALK_IN" | "REFERRAL" | "EVENT" | "OTHER";
+            /** @enum {string} */
+            status: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "QUALIFIED" | "LOST" | "CONVERTED";
             name: string;
-            email: string;
+            email: string | null;
             phone: string | null;
-            message: string;
+            company: string | null;
             product: {
                 /** Format: uuid */
                 id: string;
@@ -15613,9 +16213,140 @@ export interface components {
                 name: string;
             } | null;
             /** Format: date-time */
-            answeredAt: string | null;
+            waitingSince: string | null;
+            /** Format: date-time */
+            followUpAt: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        Lead: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "CONTACT_FORM" | "PRODUCT_FORM" | "FEEDBACK_FORM" | "BUSINESS_APPLICATION" | "NEWSLETTER" | "PHONE" | "WALK_IN" | "REFERRAL" | "EVENT" | "OTHER";
+            /** @enum {string} */
+            status: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "QUALIFIED" | "LOST" | "CONVERTED";
+            name: string;
+            email: string | null;
+            phone: string | null;
+            company: string | null;
+            product: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            assignee: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            waitingSince: string | null;
+            /** Format: date-time */
+            followUpAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            lostReason: string | null;
+            followUpNote: string | null;
+            /** Format: date-time */
+            convertedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            customer: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            organisation: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            activities: {
+                id: string;
+                /** @enum {string} */
+                type: "CREATED" | "MESSAGE" | "EDITED" | "NOTE" | "STATUS" | "ASSIGNED" | "REMINDER_SET" | "REMINDER_DONE" | "CONVERTED";
+                by: string | null;
+                body: string | null;
+                data: {
+                    [key: string]: unknown;
+                } | null;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            others: components["schemas"]["LeadRow"][];
+            matches: {
+                customers: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    email: string;
+                }[];
+                organisations: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
+            };
+        };
+        CustomerRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            phone: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "DISABLED";
+            business: string | null;
+            orderCount: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CustomerForStaff: components["schemas"]["CustomerRow"] & {
+            emailVerified: boolean;
+            phoneVerified: boolean;
+            /** Format: date-time */
+            lastLoginAt: string | null;
+            businesses: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                role: "OWNER" | "BUYER";
+                /** @enum {string} */
+                status: "SUBMITTED" | "INFO_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED";
+            }[] | null;
+            orders: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /** @enum {string} */
+                status: "PENDING" | "CONFIRMED" | "DISPATCHED" | "DELIVERED" | "UNDELIVERED" | "CANCELLED" | "EXPIRED";
+                totalPaise: number;
+                /** Format: date-time */
+                createdAt: string;
+            }[] | null;
+            leads: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                source: "CONTACT_FORM" | "PRODUCT_FORM" | "FEEDBACK_FORM" | "BUSINESS_APPLICATION" | "NEWSLETTER" | "PHONE" | "WALK_IN" | "REFERRAL" | "EVENT" | "OTHER";
+                /** @enum {string} */
+                status: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "QUALIFIED" | "CONVERTED" | "LOST";
+                /** Format: date-time */
+                createdAt: string;
+            }[] | null;
+            complaints: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                subject: string;
+                /** @enum {string} */
+                status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
+                /** Format: date-time */
+                createdAt: string;
+            }[] | null;
+            spentPaise: number | null;
         };
         Cart: {
             lines: components["schemas"]["CartLine"][];
@@ -16404,7 +17135,7 @@ export interface components {
         };
         MessageTemplate: {
             /** @enum {string} */
-            key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance";
+            key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
             label: string;
             placeholders: {
                 name: string;

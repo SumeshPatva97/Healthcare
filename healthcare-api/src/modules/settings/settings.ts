@@ -69,7 +69,14 @@ export const checkoutSettings = z
   })
   .openapi("CheckoutSettings");
 
-export const SETTINGS = { stock: stockSettings, business: businessSettings, checkout: checkoutSettings };
+export const leadSettings = z
+  .object({
+    /** Also makes a lead of everyone who confirms the newsletter. */
+    fromNewsletter: z.boolean(),
+  })
+  .openapi("LeadSettings");
+
+export const SETTINGS = { stock: stockSettings, business: businessSettings, checkout: checkoutSettings, leads: leadSettings };
 export type SettingKey = keyof typeof SETTINGS;
 
 export async function readSetting<K extends SettingKey>(tx: Transaction, key: K): Promise<z.output<(typeof SETTINGS)[K]>> {

@@ -109,7 +109,6 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 | DELETE | `/v1/store/business-applications/{id}/documents/{documentId}` | Business owner, before approval |
 | GET, DELETE | `/v1/store/business-applications/{id}/invitations`, `/{invitationId}` | Business owner |
 | GET, POST | `/v1/admin/reviews`, `/{id}/approve`, `/{id}/reject` | `reviews` |
-| GET, PATCH, POST | `/v1/admin/enquiries`, `/{id}`, `/{id}/assign` | `leads` |
 
 ## 6. Phase 5
 
@@ -142,13 +141,22 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 
 A repeated `POST /v1/store/orders` with the same idempotency key returns the first order. The same key with a different body is refused. A webhook sent twice is saved once.
 
-## 7. Phases 6 and 7
+## 7. Phase 6
 
 | Method | Path | Access |
 |---|---|---|
-| POST | `/v1/store/forms/{key}/submissions`, `/v1/store/newsletter` | Public, rate limited |
-| GET, POST, PATCH | `/v1/admin/leads`, `/{id}/assign`, `/{id}/activities`, `/{id}/convert` | `leads` |
-| GET, POST, PATCH | `/v1/admin/follow-ups` | `leads` |
+| POST | `/v1/store/enquiries` | Public, rate limited. Makes a lead or joins the person's open one. |
+| GET, POST | `/v1/admin/leads` | `leads` |
+| GET, PATCH, DELETE | `/v1/admin/leads/{id}` | `leads` |
+| POST | `/v1/admin/leads/{id}/notes`, `/status`, `/assign`, `/convert` | `leads` |
+| PUT, POST | `/v1/admin/leads/{id}/follow-up`, `/follow-up/done` | `leads` |
+| GET | `/v1/admin/customers`, `/{id}` | `customers`; only people whose order, lead or complaint the employee may see |
+| POST | `/v1/admin/customers/{id}/block`, `/unblock` | `customers` |
+
+## 8. Phase 7
+
+| Method | Path | Access |
+|---|---|---|
 | GET | `/v1/admin/reports/{report}` | `reports` |
 | POST, GET | `/v1/admin/exports` | Export permission for that module |
 | GET | `/v1/admin/audit-logs` | `audit` |

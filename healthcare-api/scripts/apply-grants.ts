@@ -23,6 +23,7 @@ const LIMITED: Record<string, string | null> = {
   credit_notes: "SELECT, INSERT",
   credit_note_lines: "SELECT, INSERT",
   return_inspections: "SELECT, INSERT",
+  lead_activities: "SELECT, INSERT",
   orders: "SELECT, INSERT, UPDATE",
   payments: "SELECT, INSERT, UPDATE",
   payment_events: "SELECT, INSERT, UPDATE",

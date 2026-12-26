@@ -1,4 +1,4 @@
-import { Boxes, Building2, FileSignature, FileText, Image, IndianRupee, Landmark, LayoutDashboard, LifeBuoy, LogOut, Mail, MessageSquare, Package, Percent, ReceiptText, Settings, ShieldCheck, ShoppingCart, Star, Tags, Undo2, UserLock, Users, Wallet } from "lucide-react";
+import { Boxes, Building2, Contact, FileSignature, FileText, Image, IndianRupee, Landmark, LayoutDashboard, LifeBuoy, LogOut, Mail, Package, Percent, ReceiptText, Settings, ShieldCheck, ShoppingCart, Star, Tags, Undo2, UserLock, UserPlus, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { logOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -14,6 +14,8 @@ const items = [
   { href: "/refunds", label: "Refunds", icon: Wallet, permission: "refunds:read" },
   { href: "/invoices", label: "Invoices", icon: ReceiptText, permission: "invoices:read" },
   { href: "/complaints", label: "Complaints", icon: LifeBuoy, permission: "complaints:read" },
+  { href: "/leads", label: "Leads", icon: UserPlus, permission: "leads:read" },
+  { href: "/customers", label: "Customers", icon: Contact, permission: "customers:read" },
   { href: "/products", label: "Products", icon: Package, permission: "products:read" },
   { href: "/catalogue", label: "Catalogue setup", icon: Tags, permission: "products:read" },
   { href: "/stock", label: "Stock", icon: Boxes, permission: "stock:read" },
@@ -21,7 +23,6 @@ const items = [
   { href: "/tax-rates", label: "Tax rates", icon: Percent, permission: "tax:read" },
   { href: "/content", label: "Website content", icon: FileText, permission: "cms:read" },
   { href: "/media", label: "Media library", icon: Image, permission: "cms:read" },
-  { href: "/enquiries", label: "Enquiries", icon: MessageSquare, permission: "leads:read" },
   { href: "/reviews", label: "Reviews", icon: Star, permission: "reviews:read" },
   { href: "/organisations", label: "Business accounts", icon: Building2, permission: "organisations:read" },
   { href: "/employees", label: "Employees", icon: Users, permission: "employees:read" },

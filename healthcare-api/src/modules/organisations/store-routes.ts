@@ -2,13 +2,15 @@ import { randomUUID } from "node:crypto";
 import { dateTime, email, idParams, phone, publicId, text } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
-import { BusinessType, DocumentKind, MemberRole, OrganisationStatus, type OrganisationDocument, type Prisma } from "../../generated/prisma/client.js";
+import { BusinessType, DocumentKind, MemberRole, OrganisationStatus, type Organisation, type OrganisationDocument, type Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
+import { busyTransaction } from "../../lib/transactions.js";
 import { diff, writeAudit } from "../audit/audit.js";
 import { checkDocument, storeDocument } from "../documents/upload.js";
 import { customerActor, isDuplicate, lockCustomer } from "../customers/helpers.js";
 import type { CustomerPrincipal } from "../customers/principal.js";
+import { receiveLead } from "../leads/leads.js";
 import { isValidGstin } from "./gstin.js";
 
 const MAX_DOCUMENTS = 10;
@@ -93,6 +95,10 @@ async function closeNote(tx: Transaction, id: string, organisationId: bigint): P
 }
 
 /** Invitations the invited person can still accept. */
+/** Every application is also a lead, so it gets the same notes and reminders. */
+const receiveApplication = (tx: Transaction, customer: CustomerPrincipal, { id, assignedStaffId, contactName, contactPhone, legalName }: Organisation) =>
+  receiveLead(tx, { source: "BUSINESS_APPLICATION", name: contactName, email: customer.email, phone: contactPhone, company: legalName, business: { id, customerId: customer.id, assignedStaffId } });
+
 const openInvitation = () => ({ status: "INVITED", createdAt: { gt: new Date(Date.now() - INVITATION_MS) }, organisation: { status: "APPROVED" } }) satisfies Prisma.OrganisationMemberWhereInput;
 
 /** A person buys for one business at a time, so their prices are never ambiguous. */
@@ -195,7 +201,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       body: applicationInput,
       responses: { 201: { description: "The application", schema: applicationView } },
       handler: ({ customer, body, meta }) =>
-        db.$transaction(async (tx) => {
+        busyTransaction(db, async (tx) => {
           await lockCustomer(tx, customer.id);
           await assertNoOtherBusiness(tx, customer.id);
           const organisation = await tx.organisation.create({
@@ -207,6 +213,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
             entity: { type: "organisation", id: organisation.publicId },
             changes: { gstin: body.gstin, businessType: body.businessType },
           });
+          await receiveApplication(tx, customer, organisation);
           return showApplication(await ownMembership(tx, customer, organisation.publicId));
         }),
     }),
@@ -219,7 +226,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
       body: applicationInput,
       responses: { 200: { description: "The application", schema: applicationView } },
       handler: ({ customer, params, body, meta }) =>
-        db.$transaction(async (tx) => {
+        busyTransaction(db, async (tx) => {
           await lockCustomer(tx, customer.id);
           const { organisation } = await ownMembership(tx, customer, params.id, "OWNER");
           await assertNoOtherBusiness(tx, customer.id, organisation.id);
@@ -235,6 +242,7 @@ export function businessApplicationRoutes(services: Services): RouteDefinition[]
             entity: { type: "organisation", id: organisation.publicId },
             changes: diff({ legalName, gstin, businessType, contactName, contactPhone }, body) ?? {},
           });
+          await receiveApplication(tx, customer, { ...organisation, ...body });
           return showApplication(await ownMembership(tx, customer, params.id));
         }),
     }),

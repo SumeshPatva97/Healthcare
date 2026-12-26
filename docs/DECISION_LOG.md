@@ -128,7 +128,7 @@ Approved when the owner asked for Phase 1 to start.
 | A-037 | Enquiries | The contact, product question and feedback forms go to one Enquiries screen in the admin panel. In Phase 6 they become leads. | Staff can answer customers before the CRM exists. |
 | A-038 | Reviews | Only a customer who received the product can review it. Nobody can write one until orders exist in Phase 5. Staff check every review before it is shown. | Keeps the "verified buyer" label true. |
 | A-039 | Delivery | The PIN code check uses a test courier until Shiprocket is connected. If the courier does not answer, the page says that the date is confirmed later. | The product page must work without the courier. |
-| A-040 | Privacy | Completing a deletion request also removes the person's wishlist, reviews and enquiries. | They have no legal reason to be kept. |
+| A-040 | Privacy | Completing a deletion request also removes the person's wishlist, reviews and leads. | They have no legal reason to be kept. |
 | A-041 | Development | `npm run db:sample` adds products marked "Sample" to an empty local database. It refuses to run in production. | The store can be tried out before real products exist. |
 | A-042 | Accounts | A new email address needs the current password, then a link sent to the new address, then the password again. The old address is told each time. | A stolen session or a mistyped address cannot take over an account. |
 | A-043 | Businesses | Invitations end after 30 days. The owner sees every address they invited, with no sign of whether it has an account. A declined invitation stays in the list as open. | Nobody can use invitations to find out who is a customer. |
@@ -150,6 +150,12 @@ Approved when the owner asked for Phase 1 to start.
 | A-054 | Complaints | A complaint gets a number and two deadlines: 48 hours to acknowledge and one month to solve. A new reply from the customer opens it again. | Completes A-015. |
 | A-055 | Settings | Figures that had no decision yet start at: quote needed for business orders above ₹50,000 before GST, refund approval above ₹2,000, stock held three days for a bank transfer, business delivery ₹100 for the first kilogram and ₹20 for each one after it. All can be changed in Settings. | The store must work before each value is decided. |
 | A-056 | Privacy | A deletion request is refused while an order, return, refund or complaint is open. Afterwards orders and invoices keep the name and address on them, and carts, messages and complaints are removed. | Tax records stay complete (R-003). |
+| A-057 | Leads | A person has one open lead. A new message, form or business application with the same email or phone joins it. After a lead is converted or lost, the next message starts a new one. | Staff see everything about a person in one place. |
+| A-058 | Leads | The contact form also covers general enquiries. Staff add leads from calls, visits, referrals and events by hand. | One form less for visitors to choose from. Completes D-041. |
+| A-059 | Leads | A lead has one open reminder, saved on the lead itself. The history is in one table that can only be added to. There are no separate tables for forms, sources or follow-ups. | Several reminders are planned for release 2. |
+| A-060 | Leads | An approved business application converts its lead. Other leads are converted by staff and linked to a customer account with the same confirmed email or phone. A lead can also be converted without an account, for example after a sale by phone. | No customer record is made for someone who never registered. |
+| A-061 | Leads | A newsletter sign-up makes a lead only if this is turned on in Settings. It starts turned off. | Subscribers did not ask to be contacted by sales. |
+| A-062 | Customers | Staff can look up customers with their orders, leads and complaints, and block an account. They cannot edit personal details. | People change their own details, and every change is confirmed by email. |
 
 ## Open questions
 

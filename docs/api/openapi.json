@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Healtheasy API",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "components": {
     "schemas": {
@@ -5644,12 +5644,16 @@
           },
           "checkout": {
             "$ref": "#/components/schemas/CheckoutSettings"
+          },
+          "leads": {
+            "$ref": "#/components/schemas/LeadSettings"
           }
         },
         "required": [
           "stock",
           "business",
-          "checkout"
+          "checkout",
+          "leads"
         ]
       },
       "StockSettings": {
@@ -5855,6 +5859,17 @@
           "refundApprovalPaise"
         ]
       },
+      "LeadSettings": {
+        "type": "object",
+        "properties": {
+          "fromNewsletter": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fromNewsletter"
+        ]
+      },
       "ReviewForStaff": {
         "type": "object",
         "properties": {
@@ -5944,26 +5959,48 @@
           "updatedAt"
         ]
       },
-      "Enquiry": {
+      "LeadRow": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "kind": {
+          "source": {
             "type": "string",
             "enum": [
-              "CONTACT",
-              "PRODUCT",
-              "FEEDBACK"
+              "CONTACT_FORM",
+              "PRODUCT_FORM",
+              "FEEDBACK_FORM",
+              "BUSINESS_APPLICATION",
+              "NEWSLETTER",
+              "PHONE",
+              "WALK_IN",
+              "REFERRAL",
+              "EVENT",
+              "OTHER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "CONTACTED",
+              "INTERESTED",
+              "FOLLOW_UP",
+              "QUALIFIED",
+              "LOST",
+              "CONVERTED"
             ]
           },
           "name": {
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "phone": {
             "type": [
@@ -5971,8 +6008,11 @@
               "null"
             ]
           },
-          "message": {
-            "type": "string"
+          "company": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "product": {
             "anyOf": [
@@ -6020,7 +6060,14 @@
               }
             ]
           },
-          "answeredAt": {
+          "waitingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "followUpAt": {
             "type": [
               "string",
               "null"
@@ -6034,15 +6081,615 @@
         },
         "required": [
           "id",
-          "kind",
+          "source",
+          "status",
           "name",
           "email",
           "phone",
-          "message",
+          "company",
           "product",
           "assignee",
-          "answeredAt",
+          "waitingSince",
+          "followUpAt",
           "createdAt"
+        ]
+      },
+      "Lead": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "CONTACT_FORM",
+              "PRODUCT_FORM",
+              "FEEDBACK_FORM",
+              "BUSINESS_APPLICATION",
+              "NEWSLETTER",
+              "PHONE",
+              "WALK_IN",
+              "REFERRAL",
+              "EVENT",
+              "OTHER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "CONTACTED",
+              "INTERESTED",
+              "FOLLOW_UP",
+              "QUALIFIED",
+              "LOST",
+              "CONVERTED"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waitingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "followUpAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lostReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "followUpNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "convertedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "CREATED",
+                    "MESSAGE",
+                    "EDITED",
+                    "NOTE",
+                    "STATUS",
+                    "ASSIGNED",
+                    "REMINDER_SET",
+                    "REMINDER_DONE",
+                    "CONVERTED"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "body": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "data": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {}
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "by",
+                "body",
+                "data",
+                "createdAt"
+              ]
+            }
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadRow"
+            }
+          },
+          "matches": {
+            "type": "object",
+            "properties": {
+              "customers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email"
+                  ]
+                }
+              },
+              "organisations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "customers",
+              "organisations"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "name",
+          "email",
+          "phone",
+          "company",
+          "product",
+          "assignee",
+          "waitingSince",
+          "followUpAt",
+          "createdAt",
+          "lostReason",
+          "followUpNote",
+          "convertedAt",
+          "updatedAt",
+          "customer",
+          "organisation",
+          "activities",
+          "others",
+          "matches"
+        ]
+      },
+      "CustomerRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ]
+          },
+          "business": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderCount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "status",
+          "business",
+          "orderCount",
+          "createdAt"
+        ]
+      },
+      "CustomerForStaff": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "emailVerified": {
+                "type": "boolean"
+              },
+              "phoneVerified": {
+                "type": "boolean"
+              },
+              "lastLoginAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "businesses": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "OWNER",
+                        "BUYER"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "SUBMITTED",
+                        "INFO_REQUESTED",
+                        "APPROVED",
+                        "REJECTED",
+                        "SUSPENDED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "role",
+                    "status"
+                  ]
+                }
+              },
+              "orders": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "CONFIRMED",
+                        "DISPATCHED",
+                        "DELIVERED",
+                        "UNDELIVERED",
+                        "CANCELLED",
+                        "EXPIRED"
+                      ]
+                    },
+                    "totalPaise": {
+                      "type": "number"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "totalPaise",
+                    "createdAt"
+                  ]
+                }
+              },
+              "leads": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "CONTACT_FORM",
+                        "PRODUCT_FORM",
+                        "FEEDBACK_FORM",
+                        "BUSINESS_APPLICATION",
+                        "NEWSLETTER",
+                        "PHONE",
+                        "WALK_IN",
+                        "REFERRAL",
+                        "EVENT",
+                        "OTHER"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "CONTACTED",
+                        "INTERESTED",
+                        "FOLLOW_UP",
+                        "QUALIFIED",
+                        "CONVERTED",
+                        "LOST"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "source",
+                    "status",
+                    "createdAt"
+                  ]
+                }
+              },
+              "complaints": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "ACKNOWLEDGED",
+                        "RESOLVED"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "subject",
+                    "status",
+                    "createdAt"
+                  ]
+                }
+              },
+              "spentPaise": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "emailVerified",
+              "phoneVerified",
+              "lastLoginAt",
+              "businesses",
+              "orders",
+              "leads",
+              "complaints",
+              "spentPaise"
+            ]
+          }
         ]
       },
       "Cart": {
@@ -9437,7 +10084,10 @@
               "staff.attention",
               "staff.new_quote",
               "staff.new_return",
-              "staff.new_grievance"
+              "staff.new_grievance",
+              "staff.lead_message",
+              "staff.lead_assigned",
+              "staff.lead_reminder"
             ]
           },
           "label": {
@@ -21339,6 +21989,9 @@
                   },
                   "checkout": {
                     "$ref": "#/components/schemas/CheckoutSettings"
+                  },
+                  "leads": {
+                    "$ref": "#/components/schemas/LeadSettings"
                   }
                 }
               }
@@ -21593,9 +22246,9 @@
         }
       }
     },
-    "/v1/admin/enquiries": {
+    "/v1/admin/leads": {
       "get": {
-        "summary": "Messages sent through forms in the store, newest first",
+        "summary": "Leads, newest first. With a reminder filter: earliest reminder first",
         "parameters": [
           {
             "schema": {
@@ -21632,18 +22285,89 @@
             "schema": {
               "type": "string",
               "enum": [
-                "OPEN",
-                "ANSWERED"
+                "NEW",
+                "CONTACTED",
+                "INTERESTED",
+                "FOLLOW_UP",
+                "QUALIFIED",
+                "LOST",
+                "CONVERTED"
               ]
             },
             "required": false,
             "name": "status",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONTACT_FORM",
+                "PRODUCT_FORM",
+                "FEEDBACK_FORM",
+                "BUSINESS_APPLICATION",
+                "NEWSLETTER",
+                "PHONE",
+                "WALK_IN",
+                "REFERRAL",
+                "EVENT",
+                "OTHER"
+              ]
+            },
+            "required": false,
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "me",
+                "none"
+              ]
+            },
+            "required": false,
+            "name": "assigned",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "waiting",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due",
+                "planned"
+              ]
+            },
+            "required": false,
+            "name": "followUp",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "open",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Only messages this employee may see",
+            "description": "Only leads this employee may see",
             "content": {
               "application/json": {
                 "schema": {
@@ -21652,7 +22376,763 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Enquiry"
+                        "$ref": "#/components/schemas/LeadRow"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "number"
+                        },
+                        "pageSize": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "pageSize",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a lead by hand. When the person already has an open lead, only with `anyway`",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 254
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "company": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  },
+                  "productId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "PHONE",
+                      "WALK_IN",
+                      "REFERRAL",
+                      "EVENT",
+                      "OTHER"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 3000
+                  },
+                  "anyway": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "phone",
+                  "company",
+                  "productId",
+                  "source",
+                  "note",
+                  "anyway"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added. An employee who sees only their own records looks after it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}": {
+      "get": {
+        "summary": "One lead with its history, other leads of the same person and accounts that match",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Correct the details of a lead. `updatedAt` is the one the employee was looking at",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 254
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "company": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  },
+                  "productId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "phone",
+                  "company",
+                  "productId",
+                  "updatedAt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a lead and its history: spam, or a person without an account who asks for it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}/notes": {
+      "post": {
+        "summary": "Add a note to the history",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}/status": {
+      "post": {
+        "summary": "Change the status. A lost lead needs a reason, and can be opened again",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "CONTACTED",
+                      "INTERESTED",
+                      "FOLLOW_UP",
+                      "QUALIFIED",
+                      "LOST"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "status",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}/follow-up": {
+      "put": {
+        "summary": "Set the reminder. It replaces the open one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "at",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}/follow-up/done": {
+      "post": {
+        "summary": "Close the open reminder",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}/assign": {
+      "post": {
+        "summary": "Give a lead to an employee, or to nobody",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "employeeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "employeeId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/leads/{id}/convert": {
+      "post": {
+        "summary": "Mark a lead as won and link the account that belongs to it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "customerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "organisationId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "customerId",
+                  "organisationId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Converted. The history stays.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/customers": {
+      "get": {
+        "summary": "Customers with an account, newest first",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "DISABLED"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "retail"
+              ]
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Only customers this employee may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustomerRow"
                       }
                     },
                     "meta": {
@@ -21696,9 +23176,9 @@
         }
       }
     },
-    "/v1/admin/enquiries/{id}": {
-      "patch": {
-        "summary": "Mark a message as answered, or open it again",
+    "/v1/admin/customers/{id}": {
+      "get": {
+        "summary": "One customer with their newest orders, leads and complaints",
         "parameters": [
           {
             "schema": {
@@ -21710,31 +23190,13 @@
             "in": "path"
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "answered": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "answered"
-                ]
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Saved",
+            "description": "The customer",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Enquiry"
+                  "$ref": "#/components/schemas/CustomerForStaff"
                 }
               }
             }
@@ -21752,9 +23214,9 @@
         }
       }
     },
-    "/v1/admin/enquiries/{id}/assign": {
+    "/v1/admin/customers/{id}/block": {
       "post": {
-        "summary": "Give a message to an employee, or to nobody",
+        "summary": "Block an account and end its sessions",
         "parameters": [
           {
             "schema": {
@@ -21773,16 +23235,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "employeeId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid"
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
                   }
                 },
                 "required": [
-                  "employeeId"
+                  "reason"
                 ]
               }
             }
@@ -21790,11 +23250,49 @@
         },
         "responses": {
           "200": {
-            "description": "Saved",
+            "description": "Blocked",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Enquiry"
+                  "$ref": "#/components/schemas/CustomerForStaff"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/customers/{id}/unblock": {
+      "post": {
+        "summary": "Let a blocked customer log in again",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unblocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerForStaff"
                 }
               }
             }
@@ -27492,7 +28990,10 @@
                 "staff.attention",
                 "staff.new_quote",
                 "staff.new_return",
-                "staff.new_grievance"
+                "staff.new_grievance",
+                "staff.lead_message",
+                "staff.lead_assigned",
+                "staff.lead_reminder"
               ]
             },
             "required": true,
@@ -27603,7 +29104,10 @@
                 "staff.attention",
                 "staff.new_quote",
                 "staff.new_return",
-                "staff.new_grievance"
+                "staff.new_grievance",
+                "staff.lead_message",
+                "staff.lead_assigned",
+                "staff.lead_reminder"
               ]
             },
             "required": true,

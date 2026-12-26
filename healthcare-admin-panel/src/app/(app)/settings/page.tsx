@@ -6,7 +6,7 @@ import type { components } from "@/lib/api/schema";
 import { api, load } from "@/lib/api/server";
 import { GST_STATES } from "@/lib/gst-states";
 import { paiseText } from "@/lib/labels";
-import { saveBusinessSettings, saveCheckoutSettings, saveStockSettings } from "./actions";
+import { saveBusinessSettings, saveCheckoutSettings, saveLeadSettings, saveStockSettings } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -21,7 +21,7 @@ function Rupees({ label, name, hint, checkout }: { label: string; name: Extract<
 export default async function SettingsPage() {
   const settings = await load(api.GET("/v1/admin/settings"));
   if (!settings) return <NoAccess />;
-  const { stock, business, checkout } = settings;
+  const { stock, business, checkout, leads } = settings;
   const missing = [
     !business.legalName && "legal name",
     !business.gstin && "GSTIN",
@@ -93,6 +93,11 @@ export default async function SettingsPage() {
             <FormField label="Warn this many days before expiry" name="stock.nearExpiryDays" type="number" min={1} max={730} required defaultValue={stock.nearExpiryDays} />
             <FormField label="Hold stock during checkout, in minutes" name="stock.reservationMinutes" type="number" min={5} max={120} required defaultValue={stock.reservationMinutes} />
           </div>
+        </ActionForm>
+      </Panel>
+      <Panel title="Leads">
+        <ActionForm action={saveLeadSettings} submitLabel="Save lead settings" variant="secondary" keepValues>
+          <Tick name="leads.fromNewsletter" label="Create a lead for every newsletter sign-up" hint="Off: people who only want the newsletter stay on the newsletter list." defaultChecked={leads.fromNewsletter} />
         </ActionForm>
       </Panel>
     </div>

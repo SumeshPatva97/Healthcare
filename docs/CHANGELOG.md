@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 (2026-12-26)
+
+- Messages from the store's forms and business applications become leads. A second message from the same person joins the open lead.
+- Lead screens in the admin panel: search and filters, adding leads by hand, status, notes, history, one reminder, assignment, and conversion to a customer or business.
+- Employees get an email when a lead is given to them, when its person writes again and when a reminder is due.
+- Customer records with orders, leads and complaints. An account can be blocked.
+- A setting decides whether newsletter sign-ups become leads. It starts turned off.
+- The admin panel has its own page for records that do not exist or belong to someone else.
+- The Enquiries screen is gone. Its messages were moved to leads.
+- After pulling, run `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
 ## 0.5.0 (2026-12-26)
 
 - Cart and checkout for guests, customers and approved businesses, with coupons and delivery charges.

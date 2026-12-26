@@ -13,14 +13,15 @@ import { pageRoutes } from "../modules/cms/page-routes.js";
 import { siteRoutes } from "../modules/cms/site-routes.js";
 import { contentRoutes } from "../modules/cms/store-routes.js";
 import { customerAccountRoutes } from "../modules/customers/account-routes.js";
+import { customerAdminRoutes } from "../modules/customers/admin-routes.js";
 import { customerAuthRoutes } from "../modules/customers/auth-routes.js";
 import { deliveryRoutes } from "../modules/delivery/store-routes.js";
-import { enquiryAdminRoutes } from "../modules/enquiries/admin-routes.js";
-import { enquiryStoreRoutes } from "../modules/enquiries/store-routes.js";
 import { grievanceAdminRoutes } from "../modules/grievances/admin-routes.js";
 import { grievanceStoreRoutes } from "../modules/grievances/store-routes.js";
 import { healthRoutes } from "../modules/health/routes.js";
 import { invoiceAdminRoutes } from "../modules/invoices/admin-routes.js";
+import { leadAdminRoutes } from "../modules/leads/admin-routes.js";
+import { leadStoreRoutes } from "../modules/leads/store-routes.js";
 import { mediaRoutes } from "../modules/media/routes.js";
 import { notificationAdminRoutes } from "../modules/notifications/admin-routes.js";
 import { orderAdminRoutes } from "../modules/orders/admin-routes.js";
@@ -60,7 +61,7 @@ export function allRoutes(services: Services): RouteDefinition[] {
     contentRoutes,
     wishlistRoutes,
     reviewStoreRoutes,
-    enquiryStoreRoutes,
+    leadStoreRoutes,
     deliveryRoutes,
     staffAuthRoutes,
     employeeRoutes,
@@ -78,7 +79,8 @@ export function allRoutes(services: Services): RouteDefinition[] {
     siteRoutes,
     settingsRoutes,
     reviewAdminRoutes,
-    enquiryAdminRoutes,
+    leadAdminRoutes,
+    customerAdminRoutes,
     cartRoutes,
     orderStoreRoutes,
     quoteStoreRoutes,

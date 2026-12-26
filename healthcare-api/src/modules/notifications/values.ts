@@ -16,7 +16,11 @@ type Reader = Pick<Services, "db" | "keys" | "config">;
  * Returns null when the record is gone or the message no longer fits.
  */
 export async function readValues(services: Reader, template: TemplateKey, { extra, ...data }: SavedData): Promise<Values | null> {
-  const values = "order" in data ? await orderValues(services, template, data) : "quote" in data ? await quoteValues(services, template, data) : await grievanceValues(services, template, data);
+  let values: Values | null;
+  if ("order" in data) values = await orderValues(services, template, data);
+  else if ("quote" in data) values = await quoteValues(services, template, data);
+  else if ("grievance" in data) values = await grievanceValues(services, template, data);
+  else values = await leadValues(services, template, data);
   return values && { ...values, ...extra };
 }
 
@@ -84,4 +88,12 @@ async function grievanceValues({ db, keys, config }: Reader, template: TemplateK
   if (!row) return null;
   const store = row.customerId ? `${config.storefrontOrigin}/account/complaints/${id}` : `${config.storefrontOrigin}/complaints/${id}?key=${accessKey(keys, "grievance", id)}`;
   return { number: row.number, link: template.startsWith("staff.") ? `${config.adminOrigin}/complaints/${id}` : store, resolveBy: date(row.resolveBy) };
+}
+
+async function leadValues({ db, config }: Reader, template: TemplateKey, { lead: id, key }: { lead: string; key?: string }): Promise<Values | null> {
+  const lead = await db.lead.findUnique({ where: { publicId: id } });
+  if (!lead) return null;
+  // `key` is the time the reminder was set for. It no longer fits when someone has dealt with it or moved it.
+  if (template === "staff.lead_reminder" && lead.followUpAt?.toISOString() !== key) return null;
+  return { name: lead.name, link: `${config.adminOrigin}/leads/${id}`, reason: lead.followUpNote ?? "" };
 }

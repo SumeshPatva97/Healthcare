@@ -3,9 +3,13 @@ import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services } from "../../lib/services.js";
+import { busyTransaction } from "../../lib/transactions.js";
 import { found } from "../access/actor.js";
+import { receiveLead } from "./leads.js";
 
-export function enquiryStoreRoutes({ db, rateLimiter }: Services): RouteDefinition[] {
+const SOURCES = { CONTACT: "CONTACT_FORM", PRODUCT: "PRODUCT_FORM", FEEDBACK: "FEEDBACK_FORM" } as const;
+
+export function leadStoreRoutes({ db, rateLimiter }: Services): RouteDefinition[] {
   return [
     defineRoute({
       method: "post",
@@ -26,11 +30,11 @@ export function enquiryStoreRoutes({ db, rateLimiter }: Services): RouteDefiniti
         })
         .refine(({ kind, productId }) => (kind === "PRODUCT") === (productId !== null), { path: ["productId"], message: "Choose the product you are asking about." }),
       responses: { 202: { description: "Received" } },
-      async handler({ body: { website, productId, ...enquiry } }) {
+      async handler({ body: { website, productId, kind, ...person } }) {
         if (website) return;
-        if (!(await rateLimiter.allow(`enquiry:${enquiry.email}`, 5, 86_400))) throw new AppError("RATE_LIMITED", "You have sent several messages today. We will answer them soon.");
+        if (!(await rateLimiter.allow(`enquiry:${person.email}`, 5, 86_400))) throw new AppError("RATE_LIMITED", "You have sent several messages today. We will answer them soon.");
         const product = productId ? found(await db.product.findFirst({ where: { publicId: productId, status: "PUBLISHED" } }), "product") : null;
-        await db.enquiry.create({ data: { ...enquiry, productId: product?.id ?? null } });
+        await busyTransaction(db, (tx) => receiveLead(tx, { ...person, source: SOURCES[kind], product }));
       },
     }),
   ];

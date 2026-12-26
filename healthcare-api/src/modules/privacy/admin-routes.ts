@@ -54,7 +54,7 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
   await tx.wishlistItem.deleteMany({ where: { customerId } });
   await tx.productReview.deleteMany({ where: { customerId } });
   const { email } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
-  await tx.enquiry.deleteMany({ where: { email } });
+  await tx.lead.deleteMany({ where: { OR: [{ customerId }, { email }] } });
   await tx.cart.deleteMany({ where: { customerId } });
   await tx.notificationOutbox.deleteMany({ where: { recipient: email } });
   await tx.grievance.deleteMany({ where: { OR: [{ customerId }, { email }] } });

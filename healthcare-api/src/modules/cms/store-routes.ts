@@ -4,9 +4,12 @@ import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import { safeEqual } from "../../lib/crypto.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services } from "../../lib/services.js";
+import { busyTransaction } from "../../lib/transactions.js";
 import { found } from "../access/actor.js";
+import { receiveLead } from "../leads/leads.js";
 import { imageView, showImage } from "../media/routes.js";
 import { policyVersion } from "../privacy/consents.js";
+import { readSetting } from "../settings/settings.js";
 import { contentView, pagePath, previewQuery, showContent } from "./pages.js";
 import { bannerView, faqView, liveNow, loadMenu, menuItems, popupView, showBanner, showFaq, showPopup } from "./site-routes.js";
 
@@ -157,7 +160,10 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       responses: { 204: { description: "Confirmed" } },
       async handler({ body }) {
         const address = readToken("newsletter-confirm", body.token);
-        await db.newsletterSubscriber.updateMany({ where: { email: address, status: "PENDING" }, data: { status: "CONFIRMED", confirmedAt: new Date() } });
+        await busyTransaction(db, async (tx) => {
+          const { count } = await tx.newsletterSubscriber.updateMany({ where: { email: address, status: "PENDING" }, data: { status: "CONFIRMED", confirmedAt: new Date() } });
+          if (count && (await readSetting(tx, "leads")).fromNewsletter) await receiveLead(tx, { source: "NEWSLETTER", name: address, email: address, phone: null });
+        });
       },
     }),
     defineRoute({

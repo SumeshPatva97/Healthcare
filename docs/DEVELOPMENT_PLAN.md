@@ -110,9 +110,9 @@ Every phase ends with all checks passing, updated documents and a working applic
 | Modules | Forms, leads, reminders; R2 pipeline, calls, assignment rules, campaigns |
 | Tasks | R1: forms, lead inbox, duplicate check, assignment, notes, reminder, conversion. R2: visual pipeline, merging, automation, campaigns |
 | Dependencies | Phase 2. Can run beside phases 4 and 5. |
-| Database | Forms, submissions, leads, activities, follow-ups; R2 campaigns and rules |
-| API | `/v1/store/forms`, `/v1/admin/leads`, `/v1/admin/follow-ups` |
-| Frontend | Lead list, lead page, reminders; R2 pipeline board |
+| Database | Leads and their history; R2 campaigns and rules |
+| API | `/v1/store/enquiries`, `/v1/admin/leads`, `/v1/admin/customers` |
+| Frontend | Lead list, lead page, reminders, customer records; R2 pipeline board |
 | Acceptance | CRM criteria |
 | Tests | Access by assignment; duplicate matching; conversion to existing customers; email failure |
 | Deliverables | Working lead desk |

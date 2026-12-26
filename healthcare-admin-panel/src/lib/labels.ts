@@ -70,6 +70,29 @@ export const refundStatus = {
   REJECTED: { label: "Rejected", tone: "danger" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
+export const leadStatus = {
+  NEW: { label: "New", tone: "warning" },
+  CONTACTED: { label: "Contacted", tone: "neutral" },
+  INTERESTED: { label: "Interested", tone: "herbal" },
+  FOLLOW_UP: { label: "Follow up", tone: "neutral" },
+  QUALIFIED: { label: "Qualified", tone: "herbal" },
+  CONVERTED: { label: "Converted", tone: "success" },
+  LOST: { label: "Lost", tone: "danger" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export const leadSource = {
+  CONTACT_FORM: "Contact form",
+  PRODUCT_FORM: "Product question",
+  FEEDBACK_FORM: "Feedback form",
+  BUSINESS_APPLICATION: "Business application",
+  NEWSLETTER: "Newsletter sign-up",
+  PHONE: "Phone call",
+  WALK_IN: "Walk-in",
+  REFERRAL: "Referral",
+  EVENT: "Event",
+  OTHER: "Other",
+} as const;
+
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const formatPaise = (paise: number) => rupees.format(paise / 100);
 /** For a text box: 49950 becomes "499.50". */

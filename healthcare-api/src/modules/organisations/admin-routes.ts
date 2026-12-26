@@ -7,6 +7,7 @@ import type { Services, Transaction } from "../../lib/services.js";
 import type { Action } from "../access/catalogue.js";
 import { assignedScope, findAssignee, type StaffPrincipal } from "../access/staff-principal.js";
 import { writeAudit } from "../audit/audit.js";
+import { convertApplicant } from "../leads/leads.js";
 import { createDocumentLinks, documentLinkQuery, documentLinkView } from "../documents/links.js";
 
 const STATUSES = ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "REJECTED", "SUSPENDED"] as const;
@@ -119,6 +120,7 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
               data: { status: to, ...(to === "APPROVED" && { approvedGstin: before.gstin }) },
             });
             if (saved.count !== 1) throw new AppError("CONFLICT", "Someone else has just changed this business. Refresh the page.");
+            if (to === "APPROVED") await convertApplicant(tx, before.id, staff.id);
             await tx.organisationReview.create({ data: { organisationId: before.id, staffId: staff.id, status: to, note: body.note ?? null } });
             await writeAudit(tx, meta, {
               actor: { type: "STAFF", id: staff.publicId },

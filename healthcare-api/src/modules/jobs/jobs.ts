@@ -2,6 +2,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { addDays, indiaDate, toDay } from "../../lib/dates.js";
 import type { Services } from "../../lib/services.js";
 import { publishScheduledPages } from "../cms/pages.js";
+import { sendFollowUpReminders } from "../leads/leads.js";
 import { cleanOutbox, sendOutbox } from "../notifications/outbox.js";
 import { cleanCheckout, closeUnpaidOrders, findMissedPayments, sendRefunds } from "../orders/jobs.js";
 import { expireQuotes } from "../quotes/quotes.js";
@@ -24,6 +25,7 @@ export const JOBS: Job[] = [
     run: async ({ db }) => ({ released: await releaseExpiredReservations(db) }),
   },
   { name: "messages", everySeconds: 5, run: (services) => sendOutbox(services) },
+  { name: "follow-up-reminders", everySeconds: MINUTE, run: async ({ db }) => ({ sent: await sendFollowUpReminders(db) }) },
   { name: "unpaid-orders", everySeconds: 30, run: closeUnpaidOrders },
   { name: "refunds", everySeconds: 20, run: sendRefunds },
   { name: "missed-payments", everySeconds: 10 * MINUTE, run: findMissedPayments },

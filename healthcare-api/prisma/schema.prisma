@@ -68,7 +68,8 @@ model StaffUser {
   importJobs        ImportJob[]
   pageVersions      PageVersion[]
   moderatedReviews  ProductReview[]
-  enquiries         Enquiry[]
+  leads             Lead[]
+  leadActivities    LeadActivity[]
   quotes            Quote[]
   orders            Order[]
   orderHistory      OrderStatusHistory[]
@@ -238,6 +239,7 @@ model Customer {
   reviews       ProductReview[]
   cart          Cart?
   quotes        Quote[]
+  leads         Lead[]
   orders        Order[]
   grievances    Grievance[]
 
@@ -402,6 +404,7 @@ model Organisation {
   documents     OrganisationDocument[]
   reviews       OrganisationReview[]
   quotes        Quote[]
+  leads         Lead[]
   orders        Order[]
 
   @@index([status, submittedAt])
@@ -639,7 +642,7 @@ model Product {
   approvals       ProductApproval[]
   wishlistItems   WishlistItem[]
   reviews         ProductReview[]
-  enquiries       Enquiry[]
+  leads           Lead[]
 
   @@index([status, name])
   @@fulltext([name, brandName, searchKeywords])
@@ -1420,32 +1423,99 @@ model ProductReview {
   @@map("product_reviews")
 }
 
-enum EnquiryKind {
-  CONTACT
-  PRODUCT
-  FEEDBACK
+enum LeadSource {
+  CONTACT_FORM
+  PRODUCT_FORM
+  FEEDBACK_FORM
+  BUSINESS_APPLICATION
+  NEWSLETTER
+  PHONE
+  WALK_IN
+  REFERRAL
+  EVENT
+  OTHER
 }
 
-/// What someone sent through a form in the store. Phase 6 turns these into leads.
-model Enquiry {
-  id              BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
-  publicId        String      @unique @default(uuid()) @map("public_id") @db.Char(36)
-  kind            EnquiryKind
-  name            String      @db.VarChar(120)
-  email           String      @db.VarChar(254)
-  phone           String?     @db.VarChar(16)
-  message         String      @db.VarChar(3000)
-  productId       BigInt?     @map("product_id") @db.UnsignedBigInt
-  assignedStaffId BigInt?     @map("assigned_staff_id") @db.UnsignedBigInt
-  answeredAt      DateTime?   @map("answered_at") @db.DateTime(3)
-  createdAt       DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+enum LeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  FOLLOW_UP
+  QUALIFIED
+  CONVERTED
+  LOST
+}
 
-  product       Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
-  assignedStaff StaffUser? @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+enum LeadActivityType {
+  CREATED
+  MESSAGE
+  EDITED
+  NOTE
+  STATUS
+  ASSIGNED
+  REMINDER_SET
+  REMINDER_DONE
+  CONVERTED
+}
 
-  @@index([answeredAt, createdAt])
+/// Someone who may buy. A new message from the same email or phone joins the lead that is still open.
+model Lead {
+  id                 BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId           String     @unique @default(uuid()) @map("public_id") @db.Char(36)
+  /// How the person first reached us.
+  source             LeadSource
+  status             LeadStatus @default(NEW)
+  name               String     @db.VarChar(120)
+  email              String?    @db.VarChar(254)
+  phone              String?    @db.VarChar(16)
+  company            String?    @db.VarChar(200)
+  productId          BigInt?    @map("product_id") @db.UnsignedBigInt
+  assignedStaffId    BigInt?    @map("assigned_staff_id") @db.UnsignedBigInt
+  customerId         BigInt?    @map("customer_id") @db.UnsignedBigInt
+  organisationId     BigInt?    @map("organisation_id") @db.UnsignedBigInt
+  lostReason         String?    @map("lost_reason") @db.VarChar(500)
+  /// When the person wrote something nobody has dealt with yet.
+  waitingSince       DateTime?  @map("waiting_since") @db.DateTime(3)
+  /// The one open reminder.
+  followUpAt         DateTime?  @map("follow_up_at") @db.DateTime(3)
+  followUpNote       String?    @map("follow_up_note") @db.VarChar(500)
+  followUpRemindedAt DateTime?  @map("follow_up_reminded_at") @db.DateTime(3)
+  convertedAt        DateTime?  @map("converted_at") @db.DateTime(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  assignedStaff StaffUser?     @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  organisation  Organisation?  @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  activities    LeadActivity[]
+
+  @@index([assignedStaffId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([waitingSince])
+  @@index([followUpAt])
   @@index([email])
-  @@map("enquiries")
+  @@index([phone])
+  @@map("leads")
+}
+
+/// What happened with a lead, oldest first. Can only be added to.
+model LeadActivity {
+  id        BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  leadId    BigInt           @map("lead_id") @db.UnsignedBigInt
+  type      LeadActivityType
+  /// Empty when the person or the system did it.
+  staffId   BigInt?          @map("staff_id") @db.UnsignedBigInt
+  body      String?          @db.VarChar(3000)
+  /// For a message: the form, name, email, phone and product as they were typed. For a change: what it was and what it became.
+  data      Json?
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  lead  Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  staff StaffUser? @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([leadId, id])
+  @@map("lead_activities")
 }
 
 /// A visitor's or a customer's cart. Prices are never saved here: they are worked out again every time.

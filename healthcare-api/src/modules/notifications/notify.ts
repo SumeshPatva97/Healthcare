@@ -3,7 +3,7 @@ import { readSetting } from "../settings/settings.js";
 import { TEMPLATES, type TemplateKey, type Values } from "./templates.js";
 
 /** What a message is about, by public ID. Names, amounts and links are read when it is sent, so they are not copied here. */
-export type About = { order: string } | { quote: string } | { grievance: string };
+export type About = { order: string } | { quote: string } | { grievance: string } | { lead: string };
 export type Message = {
   template: TemplateKey;
   about: About;

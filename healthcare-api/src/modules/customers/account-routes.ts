@@ -226,7 +226,7 @@ export function customerAccountRoutes(services: Services): RouteDefinition[] {
             const now = new Date();
             await tx.customer.update({ where: { id: owner.id }, data: { email: target, emailVerifiedAt: now, lastLoginAt: now } });
             // Answers to earlier messages go to the new address. An address that was never verified may be someone else's.
-            if (owner.emailVerifiedAt) await tx.enquiry.updateMany({ where: { email: owner.email }, data: { email: target } });
+            if (owner.emailVerifiedAt) await tx.lead.updateMany({ where: { email: owner.email }, data: { email: target } });
             await revokeAllSessions(tx, "customer", owner.id);
             await writeAudit(tx, meta, {
               actor: customerActor(owner),

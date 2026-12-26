@@ -215,7 +215,7 @@ describe("changing the email address", () => {
     await harness.client("customer").post("/v1/store/auth/forgot-password", { email: customer.email });
     const resetToken = linkToken(harness.lastEmailTo(customer.email));
 
-    const enquiry = await db.enquiry.create({ data: { kind: "CONTACT", name: "Asha", email: customer.email, message: "Hello" } });
+    const lead = await db.lead.create({ data: { source: "CONTACT_FORM", name: "Asha", email: customer.email } });
 
     expect((await ask(customer, `  ${address.toUpperCase()} `)).status).toBe(202);
     expect(await emailOf(customer)).toBe(customer.email);
@@ -233,7 +233,7 @@ describe("changing the email address", () => {
     expect((await client.get("/v1/store/account")).body.email).toBe(address);
     expect((await customer.client.get("/v1/store/account")).status).toBe(401);
     expect(harness.lastEmailTo(customer.email)?.subject).toBe("Your Healtheasy email has changed");
-    expect((await db.enquiry.findUniqueOrThrow({ where: { id: enquiry.id } })).email).toBe(address);
+    expect((await db.lead.findUniqueOrThrow({ where: { id: lead.id } })).email).toBe(address);
 
     // Nothing sent to the old address works any more.
     expect((await confirm(token)).status).toBe(400);

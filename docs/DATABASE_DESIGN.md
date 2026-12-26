@@ -36,8 +36,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 | Returns | `return_requests`, `return_items`, `return_photos`, `return_inspections` |
 | Invoicing | `invoice_series`, `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines` |
 | CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
-| Enquiries | `enquiries`, for the contact, product question and feedback forms. The lead tables take over in Phase 6. |
-| CRM | `forms`, `form_submissions`, `lead_sources`, `leads`, `lead_activities`, `follow_ups`, `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
+| CRM | `leads` (also holds the source and the open reminder), `lead_activities` (messages from people and what staff did), `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
 | Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs`, `export_jobs` |
 
@@ -68,8 +67,8 @@ erDiagram
   ORDERS ||--o{ INVOICES : billed_by
   INVOICES ||--o{ CREDIT_NOTES : reduced_by
   LEADS ||--o{ LEAD_ACTIVITIES : records
-  LEADS ||--o{ FOLLOW_UPS : schedules
   LEADS }o--o| CUSTOMERS : converts_to
+  LEADS }o--o| ORGANISATIONS : converts_to
 ```
 
 An order without a customer is a guest order. An order with an organisation is a business order.
@@ -91,7 +90,8 @@ An order without a customer is a guest order. An order with an organisation is a
 | `invoices`, `credit_notes` | Unique document number. The number is taken inside the transaction that creates the document, so a failed one leaves no gap. |
 | `carts` | One cart per customer and per guest. |
 | `notification_outbox` | Unique event, recipient and channel. |
-| `audit_logs`, `consents`, `organisation_reviews`, `product_approvals`, `page_versions`, `recalls`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
+| `leads` | An email or a phone number is required. |
+| `audit_logs`, `consents`, `lead_activities`, `organisation_reviews`, `product_approvals`, `page_versions`, `recalls`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
 
 ## 5. Main indexes
 
@@ -103,8 +103,8 @@ An order without a customer is a guest order. An order with an organisation is a
 | Expired reservations | Reservations by status and expiry time |
 | Order screens | Orders by status and date, customer and date, organisation and date, assignee and status |
 | Reviews on a product page | Reviews by product, status and date |
-| Lead screens | Leads by assignee and status, phone, email |
-| Reminders | Follow-ups by status and due time |
+| Lead screens | Leads by assignee and status, waiting time, phone, email |
+| Reminders | Leads by reminder time |
 | Audit viewer | Audit logs by entity, actor and date |
 
 ## 6. Critical transactions

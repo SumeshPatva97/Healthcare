@@ -14,6 +14,8 @@ const LISTS: { label: string; href: string; permission: string; count: () => Ans
   { label: "Refunds that could not be sent", href: "/refunds?stuck=true", permission: "refunds:read", count: () => api.GET("/v1/admin/refunds", { params: { query: { pageSize, stuck: "true" } } }) },
   { label: "Returns to decide", href: "/returns?status=REQUESTED", permission: "returns:read", count: () => api.GET("/v1/admin/returns", { params: { query: { pageSize, status: "REQUESTED" } } }) },
   { label: "Open complaints", href: "/complaints?status=OPEN", permission: "complaints:read", count: () => api.GET("/v1/admin/grievances", { params: { query: { pageSize, status: "OPEN" } } }) },
+  { label: "Leads waiting for an answer", href: "/leads?waiting=true", permission: "leads:read", count: () => api.GET("/v1/admin/leads", { params: { query: { pageSize, waiting: "true" } } }) },
+  { label: "Follow-ups due", href: "/leads?followUp=due", permission: "leads:read", count: () => api.GET("/v1/admin/leads", { params: { query: { pageSize, followUp: "due" } } }) },
 ];
 
 /** Leaves out what the person may not read, and any list that does not answer. */

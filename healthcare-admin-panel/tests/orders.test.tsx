@@ -156,6 +156,7 @@ describe("settings", () => {
     stock: { minShelfPercent: 30, minShelfDays: 60, nearExpiryDays: 90, reservationMinutes: 15 },
     business: { dispatchState: null, legalName: "", gstin: "", address: "", email: "", phone: "", fssaiLicence: "", bankAccountName: "", bankAccountNumber: "", bankIfsc: "", bankName: "", grievanceOfficer: "" },
     checkout: { retailShippingPaise: 6000, freeShippingFromPaise: 99900, businessShippingBasePaise: 10050, businessShippingPerKgPaise: 2000, codEnabled: true, codLimitPaise: 200000, quoteAbovePaise: 5000000, bankTransferDays: 3, returnDays: 7, refundApprovalPaise: 200000 },
+    leads: { fromNewsletter: false },
   };
 
   it("shows rupees, saves paise and keeps every other rule as it was", async () => {
