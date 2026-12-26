@@ -29,7 +29,7 @@ export function WishlistForm({ saved, productName, action, icon = false }: Wishl
         <Button type="submit" variant="secondary" disabled={!action} loading={pending}>{contents}</Button>
       )}
       {/* The button already shows a success, so only a failure needs words on screen. */}
-      <p role="status" className={state.message && !state.ok && !icon ? "text-danger" : "sr-only"}>{state.message}</p>
+      <p role="status" className={!state.message || state.ok ? "sr-only" : icon ? "absolute top-0 right-full mr-2 w-36 rounded-xl bg-surface p-2 text-sm text-danger" : "text-danger"}>{state.message}</p>
     </form>
   );
 }

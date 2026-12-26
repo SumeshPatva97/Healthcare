@@ -8,7 +8,8 @@ All made for this project from our own code, so there is no licence to track.
 |---|---|---|
 | Jar, leaves, capsules, seeds in the homepage scene | `src/three/objects.tsx` | Geometry written in code. Smaller than a model file and sharp at any size |
 | Studio light | `src/three/studio.tsx` | Computed in the browser, no picture to load |
-| Still pictures of the scenes | `public/images/scenes/*.webp` | Rendered from the same objects with `scripts/render-scenes.mjs` |
+| Still pictures of the scenes | `public/images/scenes/*.webp` | Rendered from the same objects on the development page `/design-system/scenes` |
+| Pictures of the sample products | `healthcare-api/scripts/sample-pictures/*.webp` | Drawn on the same page. "SAMPLE" is printed on every pack. `npm run db:sample -- --pictures` puts them on sample products that already exist |
 
 ## 2. Folders
 

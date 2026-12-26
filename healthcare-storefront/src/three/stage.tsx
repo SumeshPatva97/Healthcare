@@ -1,6 +1,6 @@
 import { PerformanceMonitor } from "@react-three/drei/core/PerformanceMonitor";
 import { Canvas } from "@react-three/fiber";
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
 import { limitQuality, oneLower, type Quality } from "@/lib/quality";
 import { useMoving, useTheme } from "@/lib/use-quality";
@@ -64,7 +64,17 @@ export function Stage({ quality, children, camera = { position: [0, 0, 11], fov:
   const [place, seen] = useOnScreen();
   const theme = useTheme();
   const moving = useMoving();
+  // The canvas gives its context back when it leaves the page. Only a loss before that is a failure.
+  // A layout effect, because the others wait for the movement between two pages to end.
+  const here = useRef(true);
+  useLayoutEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const giveUp = () => {
+    if (!here.current) return;
     limitQuality("static");
     onFail?.();
   };

@@ -7,7 +7,7 @@ Made on 2026-12-26 on branch `website-redesign`, from `main` at `7a524f2`. It co
 | Topic | Found | What it means for the redesign |
 |---|---|---|
 | Framework | Next.js 16.5.3 App Router, React 19.3.1, Tailwind 4.3, TypeScript 5.9 | React 19.3 has `<ViewTransition>`, so page transitions need no library |
-| Rendering | Pages are rendered on the server for each request. 25 of the components run in the browser | 3D must be an addition in the browser. The text of a page may never depend on it |
+| Rendering | Pages are rendered on the server for each request. 17 files hold components that run in the browser | 3D must be an addition in the browser. The text of a page may never depend on it |
 | Data | One typed client made from the OpenAPI file. Prices come from the API and depend on who asks | New sections use the same client. No price is worked out in the browser |
 | Forms | Server actions through `ActionForm`. Buying works without JavaScript | Drawers and quick view are additions. The links and pages below them stay |
 | Design | One token file, used by both websites. 21 surfaces share the same three classes | New token values reach every page, including checkout and account. The admin panel needs its own copy to stay as it is |

@@ -51,8 +51,8 @@ export function CartDrawer({ children, className }: { children: ReactNode; class
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || path === "/cart" || path?.startsWith("/checkout")) return;
     event.preventDefault();
     setOpen(true);
-    // The last known cart stays while the new one is on its way.
-    setCart((known) => (known && known !== "failed" ? known : "loading"));
+    // An earlier answer is never shown again: someone else may have logged in on this device since.
+    setCart("loading");
     peekCart().then((answer) => setCart(answer ?? "failed"), () => setCart("failed"));
   };
   return (

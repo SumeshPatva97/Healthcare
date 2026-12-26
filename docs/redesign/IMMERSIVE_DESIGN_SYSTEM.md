@@ -4,19 +4,19 @@ Source of the values: [`store-tokens.css`](../design-system/store-tokens.css). `
 
 ## 1. Character
 
-A quiet, dark conservatory: deep green, ivory type, a little gold. One strong object on each screen, much space around it.
+Forest green `#23452F`, cream `#F5EDDC` and coral `#FF7A59`, chosen by the owner on 26 December 2026. One strong object on each screen, much space around it.
 
 ## 2. Colours
 
 | Role | Dark (default) | Light |
 |---|---|---|
-| Background | Midnight green | Soft ivory |
-| Surfaces | Forest green, two steps | White ivory, stone |
-| Action | Emerald | Deep emerald |
-| Detail | Champagne gold, for small labels, lines and focus | Dark gold |
-| Text | Ivory, sage for quiet text | Dark green |
+| Background | Forest green | Cream |
+| Surfaces | Darker and lighter forest | Lighter and darker cream |
+| Action (`--pop`) | Coral with dark words | Coral with dark words |
+| Detail (`--gold`) | Light coral, for small labels and prices | Deep coral |
+| Text | Cream | Forest green |
 
-Gold never carries a warning alone, and red stays for errors and reduced prices.
+Coral itself is never used for words on cream, because it cannot be read there. Red stays for errors.
 
 ## 3. Type
 

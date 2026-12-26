@@ -30,9 +30,9 @@ async function followScroll(journey: HTMLElement, goal: Pose) {
     const tall = conditions?.tall === true;
     let before: Pose = tall ? START_TALL : START;
     Object.assign(goal, before);
-    const scenes = journey.querySelectorAll<HTMLElement>("[data-scene]");
+    // A section can be missing, so each one names its own pose.
     posesFor(tall).forEach((change, index) => {
-      const trigger = scenes[index];
+      const trigger = journey.querySelector(`[data-scene="${index}"]`);
       if (!trigger) return;
       const after: Pose = { ...before, ...change };
       gsap.fromTo(goal, { ...before }, { ...after, ease: "power1.inOut", immediateRender: false, scrollTrigger: { trigger, start: "top 95%", end: "top 25%", scrub: true } });
@@ -47,7 +47,7 @@ export function Journey({ children, still = false }: { children: ReactNode; /** 
   const place = useRef<HTMLDivElement>(null);
   const goal = useRef<Pose>({ ...START });
   const [idle, setIdle] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState<Quality | null>(null);
   const chosen = useQuality();
   const quality: Quality = still ? "static" : chosen;
   const on = idle && quality !== "static";
@@ -68,9 +68,9 @@ export function Journey({ children, still = false }: { children: ReactNode; /** 
   }, [on]);
 
   return (
-    <div ref={place} data-live={on && ready ? "" : undefined} className="group/journey relative">
+    <div ref={place} data-live={on && ready === quality ? "" : undefined} className="group/journey relative">
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        {on && <div className="sticky top-0 h-svh overflow-hidden opacity-0 transition-opacity duration-700 group-data-live/journey:opacity-100"><JourneyScene key={quality} quality={quality} goal={goal} onReady={() => setReady(true)} onFail={() => setReady(false)} /></div>}
+        {on && <div className="sticky top-0 h-svh overflow-hidden opacity-0 transition-opacity duration-700 group-data-live/journey:opacity-100"><JourneyScene key={quality} quality={quality} goal={goal} onReady={() => setReady(quality)} onFail={() => setReady(null)} /></div>}
       </div>
       <div className="relative">{children}</div>
     </div>

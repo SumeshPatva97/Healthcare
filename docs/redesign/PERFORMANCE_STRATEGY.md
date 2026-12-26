@@ -15,9 +15,9 @@ Measured like the [baseline](FRONTEND_AUDIT.md#4-speed-before-the-redesign).
 
 | Level | For | Scene |
 |---|---|---|
-| High | Strong desktop graphics | Up to 2x pixels, 120 particles, clear glass, soft shadows |
+| High | Strong desktop graphics | Up to 2x pixels, 120 particles |
 | Balanced | Normal laptops, strong phones | Up to 1.5x pixels, 60 particles |
-| Low | Weaker phones | 1x pixels, simpler shapes, 24 particles, no shadows |
+| Low | Weaker phones | 1x pixels, simpler shapes, 24 particles |
 | Static | No WebGL 2, software drawing, reduced motion, data saver, very little memory | Still picture, no 3D code is loaded |
 
 The first choice combines what the browser can tell: WebGL 2 and its limits, the kind of renderer, memory, processor cores, screen and pointer. The device's name is never used. Then the scene watches its own speed: if it cannot hold about 40 frames per second it goes one level down, in the end to the still picture. Visitors can choose a level themselves at the bottom of the page.

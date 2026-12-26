@@ -56,7 +56,7 @@ function Hero({ title, text, linkLabel, href, image, explore }: Opening & { /** 
 function Categories({ categories }: Pick<HomeData, "categories">) {
   if (!categories.length) return null;
   return (
-    <div data-scene id="categories">
+    <div data-scene="0" id="categories">
       <GlassSection id="categories-title" eyebrow="Wellness universe" title="Where would you like to start?" more={<MoreLink href="/products">All products</MoreLink>}>
         <ul className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {categories.map(({ name, slug, count }) => (
@@ -76,9 +76,9 @@ function Categories({ categories }: Pick<HomeData, "categories">) {
   );
 }
 
-function Step({ side, art, eyebrow, title, children }: { side: "left" | "right"; art: ArtName; eyebrow: string; title: string; children: ReactNode }) {
+function Step({ scene, side, art, eyebrow, title, children }: { /** Its place in posesFor. */ scene: number; side: "left" | "right"; art: ArtName; eyebrow: string; title: string; children: ReactNode }) {
   return (
-    <section data-scene className={`wrap relative flex min-h-[115svh] items-end pb-[10svh] md:items-center md:pb-0 ${side === "right" ? "md:justify-end" : ""}`}>
+    <section data-scene={scene} className={`wrap relative flex min-h-[115svh] items-end pb-[10svh] md:items-center md:pb-0 ${side === "right" ? "md:justify-end" : ""}`}>
       <Art name={art} className={`pointer-events-none absolute top-[10svh] left-1/2 w-[min(80vw,42svh)] -translate-x-1/2 group-data-live/journey:invisible md:top-1/2 md:w-[36vw] md:-translate-y-1/2 ${side === "right" ? "md:left-[27%]" : "md:left-[73%]"}`} />
       <GlassFloatingPanel className="max-w-lg space-y-4">
         <p className="eyebrow">{eyebrow}</p>
@@ -92,14 +92,14 @@ function Step({ side, art, eyebrow, title, children }: { side: "left" | "right";
 function Story({ ingredients }: Pick<HomeData, "ingredients">) {
   return (
     <>
-      <Step side="right" art="jar" eyebrow="Before you buy" title="Read the label first.">
+      <Step scene={1} side="right" art="jar" eyebrow="Before you buy" title="Read the label first.">
         <p className="text-lg text-muted">What a product&rsquo;s label says is written on its page as text: how to use it, warnings, allergens, net quantity and who made it. You do not have to zoom into a photo.</p>
       </Step>
-      <Step side="left" art="leaves" eyebrow="What is inside" title="Every listed ingredient, by name.">
+      <Step scene={2} side="left" art="leaves" eyebrow="What is inside" title="Every listed ingredient, by name.">
         <p className="text-lg text-muted">{ingredients.length ? "Some of what you will find in our products right now:" : "Each product page lists its ingredients, with their quantities where the label gives them."}</p>
         {ingredients.length > 0 && <ul className="flex flex-wrap gap-2">{ingredients.slice(0, 6).map(({ name }) => <li key={name} className="rounded-full border border-gold/60 px-3 py-1">{name}</li>)}</ul>}
       </Step>
-      <Step side="right" art="capsules" eyebrow="Before it is sent" title="Not close to its expiry date.">
+      <Step scene={3} side="right" art="capsules" eyebrow="Before it is sent" title="Not close to its expiry date.">
         <p className="text-lg text-muted">We keep the expiry date of every batch. A batch goes out of sale before that date, with time left for you to use the product.</p>
         <p><LinkButton href="/products?inStock=true">See what is in stock</LinkButton></p>
       </Step>
@@ -217,7 +217,8 @@ const Closing = () => (
 export function Home({ page, data, preview = false }: { page: PageContent | null; data: HomeData; preview?: boolean }) {
   const [first, ...others] = page?.blocks ?? [];
   // The title "Home" is a name for staff, so without a hero our own opening stays.
-  const opening: Opening = first?.type === "hero" ? first : OPENING;
+  const opening: Opening = { ...(first?.type === "hero" ? first : OPENING) };
+  opening.image ??= page?.cover ?? null;
   const blocks = first && first.type !== "hero" ? [first, ...others] : others;
   const written = new Set(blocks.map(({ type }) => type));
   const explore = data.categories.length > 0 && !written.has("categories");

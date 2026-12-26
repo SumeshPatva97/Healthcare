@@ -5,7 +5,7 @@
 | Tool | Decision | Reason |
 |---|---|---|
 | Three.js, React Three Fiber | Used | The scenes |
-| Drei | Used for three helpers: orbit controls, soft shadows, speed watch | Written and tested by others |
+| Drei | Used for two helpers: orbit controls, speed watch | Written and tested by others |
 | GSAP with ScrollTrigger | Used for the scroll story only | Ties one timeline to the scroll position |
 | React `<ViewTransition>` | Used for page changes and the product picture | Already in React 19.3 |
 | CSS | Everything else: reveal, hover, drawers, feedback | No JavaScript, stops with one rule |
