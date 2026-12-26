@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Art } from "@/components/art";
 import { PageLinks } from "@/components/catalogue/page-links";
 import { ArticleList } from "@/components/content-blocks";
 import { readListing } from "@/lib/catalogue";
@@ -22,8 +23,8 @@ export default async function ArticlesPage({ searchParams }: PageProps<"/article
   if (page > last) redirect(hrefFor(last));
   return (
     <div className="space-y-8">
-      <h1 className="display text-4xl">Articles</h1>
-      {data.data.length ? <ArticleList articles={data.data} heading="h2" /> : <p className="text-muted">There are no articles yet.</p>}
+      <h1 className="headline text-5xl sm:text-7xl">Articles</h1>
+      {data.data.length ? <ArticleList articles={data.data} heading="h2" /> : <div className="flex flex-wrap items-center gap-6"><Art name="leaves" className="w-40" /><p className="text-lg text-muted">There are no articles yet.</p></div>}
       <PageLinks page={page} last={last} hrefFor={hrefFor} />
     </div>
   );

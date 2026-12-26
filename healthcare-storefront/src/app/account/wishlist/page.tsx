@@ -21,7 +21,7 @@ export default async function WishlistPage() {
   const products = await loadProducts(ids);
   return (
     <>
-      <h1 className="display text-4xl">Your wishlist</h1>
+      <h1 className="headline text-4xl">Your wishlist</h1>
       {products.length === 0 ? (
         <div className="space-y-2">
           <p className="text-muted">You have not saved any products yet. Press &ldquo;Save to wishlist&rdquo; on a product to keep it here.</p>

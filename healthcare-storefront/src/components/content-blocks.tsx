@@ -129,7 +129,7 @@ function BlockView({ block, page, entries, preview }: BlockProps) {
     case "hero":
       return (
         <section className="grid items-center gap-8 py-6 md:grid-cols-2">
-          <div className="space-y-5"><h2 className="display text-5xl text-balance sm:text-6xl">{block.title}</h2>{block.text && <p className="text-lg text-muted">{block.text}</p>}<ButtonLink {...block} /></div>
+          <div className="space-y-5"><h2 className="headline text-5xl text-balance sm:text-6xl">{block.title}</h2>{block.text && <p className="text-lg text-muted">{block.text}</p>}<ButtonLink {...block} /></div>
           {block.image && <Picture image={block.image} priority />}
         </section>
       );
@@ -184,7 +184,7 @@ export function ContentPage({ page, preview = false }: { page: PageContent; prev
     <article>
       {!preview && pageEntries(page).map((entry, index) => <JsonLd key={index} data={entry} />)}
       <header className="space-y-8">
-        <h1 className={showTitle ? "display text-4xl text-balance sm:text-5xl" : "sr-only"}>{page.title}</h1>
+        <h1 className={showTitle ? "headline text-4xl text-balance sm:text-6xl" : "sr-only"}>{page.title}</h1>
         {page.kind === "ARTICLE" && page.publishedAt && <p className="text-muted">{formatDate(page.publishedAt)}</p>}
         {page.cover && <Picture image={page.cover} priority />}
       </header>

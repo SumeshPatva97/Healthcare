@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { ArtName } from "@/lib/art";
-import { Capsule, COLOURS, Glass, Gold, Jar, Leaf, makeLeaf, makePebble, makeSeed, roundness, useShape } from "./objects";
+import { Capsule, Ceramic, COLOURS, Coral, Jar, Leaf, makeLeaf, makePebble, makeSeed, roundness, useShape } from "./objects";
 import { Stage } from "./stage";
 
 const QUALITY = "high";
@@ -30,8 +30,8 @@ const heap = (count: number, wide: number, size: number): Place[] =>
     const away = Math.sqrt(1 - part) * wide * (0.55 + 0.45 * Math.abs(Math.sin(index * 7.3)));
     return { position: [Math.cos(angle) * away, part * wide * 0.72 - 1.05, Math.sin(angle) * away * 0.8], rotation: [index * 1.7, index * 2.9, index * 0.8], scale: size * (0.85 + 0.3 * Math.abs(Math.sin(index * 3.1))) };
   });
-const bowl = <mesh position={[0, -1.35, 0]}><cylinderGeometry args={[1.35, 0.8, 0.75, STEPS]} /><Glass quality="balanced" /></mesh>;
-const ring = <mesh position={[0, -0.97, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[1.35, 0.035, 16, STEPS]} /><Gold /></mesh>;
+const bowl = <mesh position={[0, -1.35, 0]}><cylinderGeometry args={[1.35, 0.8, 0.75, STEPS]} /><Ceramic /></mesh>;
+const ring = <mesh position={[0, -0.97, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[1.35, 0.035, 16, STEPS]} /><Coral /></mesh>;
 
 const ART: Record<ArtName, () => ReactNode> = {
   jar: () => (
@@ -40,7 +40,7 @@ const ART: Record<ArtName, () => ReactNode> = {
       <Seeds places={heap(26, 0.7, 1.4).map((place) => ({ ...place, position: [place.position[0] + 1.25, place.position[1] + 1.12, place.position[2] + 0.9] }))} />
     </group>
   ),
-  capsules: () => heap(24, 1.35, 1.1).map((place, index) => <Capsule key={index} quality={QUALITY} colour={index % 3 ? COLOURS.amber : "#2f9c6d"} {...place} />),
+  capsules: () => heap(24, 1.35, 1.1).map((place, index) => <Capsule key={index} quality={QUALITY} colour={index % 3 ? COLOURS.coral : "#3d7a55"} {...place} />),
   bowl: () => (
     <>
       {bowl}{ring}
@@ -51,7 +51,7 @@ const ART: Record<ArtName, () => ReactNode> = {
   mortar: () => (
     <>
       {bowl}{ring}
-      <mesh position={[0.55, 0.12, 0.1]} rotation={[0.15, 0, -0.5]}><capsuleGeometry args={[0.2, 2, 12, STEPS]} /><Gold /></mesh>
+      <mesh position={[0.55, 0.12, 0.1]} rotation={[0.15, 0, -0.5]}><capsuleGeometry args={[0.2, 2, 12, STEPS]} /><Coral /></mesh>
       <Leaves places={[{ position: [-0.55, 0.05, 0.3], rotation: [0.2, 0.5, 0.5], scale: 0.95 }, { position: [-0.1, 0.35, -0.3], rotation: [0, -0.2, 0.1], scale: 1.05 }, { position: [-1.2, -0.7, 0.8], rotation: [-0.9, 0.5, 1.1], scale: 0.6 }]} />
     </>
   ),
@@ -60,9 +60,9 @@ const ART: Record<ArtName, () => ReactNode> = {
   ),
   stones: () => (
     <>
-      <Pebble colour="#dcd3bd" position={[0, -1.15, 0]} scale={1.35} />
-      <Pebble colour="#2f6b50" position={[0.08, -0.38, 0]} rotation={[0, 0.5, 0.05]} scale={0.98} />
-      <Pebble colour={COLOURS.gold} position={[-0.04, 0.2, 0]} rotation={[0, 1, -0.05]} scale={0.66} />
+      <Pebble colour={COLOURS.cream} position={[0, -1.15, 0]} scale={1.35} />
+      <Pebble colour="#3d7a55" position={[0.08, -0.38, 0]} rotation={[0, 0.5, 0.05]} scale={0.98} />
+      <Pebble colour={COLOURS.coral} position={[-0.04, 0.2, 0]} rotation={[0, 1, -0.05]} scale={0.66} />
       <Leaves places={[{ position: [0.15, 0.95, 0], rotation: [0.1, 0.4, -0.25], scale: 0.6 }]} />
     </>
   ),

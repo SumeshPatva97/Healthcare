@@ -22,7 +22,7 @@ function Dialog({ open, onClose, title, children, className }: DialogProps & { c
     <dialog ref={dialog} data-motion-dialog aria-labelledby={id} onClose={onClose} onClick={onClick} className={`border border-line bg-surface p-0 text-left text-ink ${className}`}>
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
-          <h2 id={id} className="display text-2xl break-words">{title}</h2>
+          <h2 id={id} className="headline text-2xl break-words">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-raised"><X aria-hidden className="size-5" /></button>
         </div>
         <div className="grow overflow-y-auto p-5">{open && children}</div>

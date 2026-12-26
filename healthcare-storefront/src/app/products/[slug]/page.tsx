@@ -87,7 +87,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           <Gallery images={images} name={name} morph={`product-${id}`} model={model} />
           <div className="divide-y divide-line *:py-5 *:first:pt-0">
             <div className="space-y-4">
-              <h1 className="display text-4xl text-balance break-words sm:text-6xl">{name}</h1>
+              <h1 className="headline text-4xl text-balance break-words sm:text-6xl">{name}</h1>
               {rating && <p><Rating rating={rating} /></p>}
               <Price price={variant.price} large />
               <p className="flex flex-wrap items-center gap-2"><Badge tone={tone}>{label}</Badge>{classification.herbal && <Badge tone="herbal">Ayurvedic</Badge>}</p>

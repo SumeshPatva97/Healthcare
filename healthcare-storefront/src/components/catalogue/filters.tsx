@@ -37,7 +37,7 @@ export function Filters(props: FilterProps) {
         <summary className="min-h-11 cursor-pointer p-4 font-semibold">Sort and filter{active > 0 && ` (${active} chosen)`}</summary>
         <div className="px-4 pb-4"><FilterForm {...props} /></div>
       </details>
-      <section aria-labelledby="filters" className="hidden card p-4 lg:block">
+      <section aria-labelledby="filters" className="hidden rounded-3xl border border-line bg-surface p-5 lg:block">
         <h2 id="filters" className="sr-only">Sort and filter</h2>
         <FilterForm {...props} />
       </section>

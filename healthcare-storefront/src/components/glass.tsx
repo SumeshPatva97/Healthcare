@@ -17,7 +17,7 @@ export function GlassSection({ id, eyebrow, title, intro, more, children, classN
       <div data-reveal className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 sm:mb-12">
         <div className="max-w-2xl space-y-3">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h2 id={id} className="display text-4xl text-balance sm:text-6xl">{title}</h2>
+          <h2 id={id} className="headline text-4xl text-balance sm:text-6xl">{title}</h2>
           {intro && <p className="text-lg text-muted">{intro}</p>}
         </div>
         {more}

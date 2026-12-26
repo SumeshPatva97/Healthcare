@@ -182,7 +182,7 @@ export function OrderDetails({ order, returns, accessKey }: { order: StoreOrder;
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h1 className="display text-4xl break-words">Order {order.number}</h1>
+        <h1 className="headline text-4xl break-words">Order {order.number}</h1>
         <p className="flex flex-wrap items-center gap-3"><Badge tone={tone}>{label}</Badge> <span className="text-muted">Ordered {formatDateTime(order.createdAt)}</span></p>
         <p>{meaning}</p>
         {order.cancelReason && <p>Reason: {order.cancelReason}</p>}

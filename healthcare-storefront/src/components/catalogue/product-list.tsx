@@ -33,7 +33,7 @@ export async function ProductList({ path, listing, category, brand, tabs, intro 
           <ul className="flex flex-wrap gap-2">
             {[{ href: tabs.all, name: "All", count: null }, ...categories.map(({ slug, name }) => ({ href: `/categories/${slug}`, name, count: counts.get(slug) }))].map(({ href, name, count }) => (
               <li key={href}>
-                <Link href={listingHref(href, { ...listing, page: 1 })} aria-current={href === path ? "page" : undefined} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 font-semibold text-accent-text hover:bg-raised aria-[current=page]:bg-accent aria-[current=page]:text-on-accent">
+                <Link href={listingHref(href, { ...listing, page: 1 })} aria-current={href === path ? "page" : undefined} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 font-semibold hover:border-gold aria-[current=page]:border-pop aria-[current=page]:bg-pop aria-[current=page]:text-on-pop">
                   {name}{count !== null && <span className="font-normal">({count})</span>}
                 </Link>
               </li>

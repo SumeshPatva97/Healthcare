@@ -22,12 +22,16 @@
   --color-on-bar: var(--on-bar);
   --color-bar-link: var(--bar-link);
   --color-gold: var(--gold);
+  --color-photo: #f5eddc;
+  --color-pop: var(--pop);
+  --color-pop-hover: var(--pop-hover);
+  --color-on-pop: var(--on-pop);
   --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "Manrope Variable", system-ui, sans-serif;
 }
 
-/* The largest titles. Prices, forms and labels never use it. */
-@utility display {
+/* The largest titles. Prices, forms and labels never use it. Not called "display", because some ad blockers hide that name. */
+@utility headline {
   font-family: var(--font-display);
   font-weight: 400;
   line-height: 1.05;
@@ -173,7 +177,7 @@ dialog[data-motion-dialog][open] {
 }
 
 dialog[data-motion-dialog]::backdrop {
-  background: rgb(3 12 8 / 0.62);
+  background: rgb(9 22 14 / 0.66);
 }
 
 html:has(dialog[data-motion-dialog][open]) {
@@ -228,8 +232,8 @@ body::before {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-    radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 70%);
+    radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--pop) 14%, transparent), transparent 70%),
+    radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--on-bar) 9%, transparent), transparent 70%);
 }
 
 @media print {

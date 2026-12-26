@@ -6,7 +6,7 @@ import { CartDrawer } from "./cart-drawer";
 async function Units() {
   const count = await countUnits();
   if (!count) return null;
-  return <span className="rounded-full bg-accent px-2 text-sm text-on-accent">{count}<span className="sr-only"> {count === 1 ? "unit" : "units"}</span></span>;
+  return <span className="rounded-full bg-pop px-2 text-sm font-semibold text-on-pop">{count}<span className="sr-only"> {count === 1 ? "unit" : "units"}</span></span>;
 }
 
 /** The page does not wait for the number. */

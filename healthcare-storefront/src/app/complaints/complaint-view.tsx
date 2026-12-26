@@ -14,7 +14,7 @@ export function ComplaintView({ complaint, accessKey, justSent }: ComplaintViewP
   return (
     <>
       <div className="space-y-2">
-        <h1 className="display text-4xl text-balance">Complaint {complaint.number}</h1>
+        <h1 className="headline text-4xl text-balance">Complaint {complaint.number}</h1>
         <Badge tone={COMPLAINT_STATUS[status].tone}>{COMPLAINT_STATUS[status].label}</Badge>
       </div>
       {justSent && (

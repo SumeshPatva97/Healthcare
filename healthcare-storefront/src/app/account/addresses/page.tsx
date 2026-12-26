@@ -16,7 +16,7 @@ export default async function AddressesPage() {
   const { data } = await required(api.GET("/v1/store/account/addresses"));
   return (
     <>
-      <h1 className="display text-4xl">Your addresses</h1>
+      <h1 className="headline text-4xl">Your addresses</h1>
       {data.length === 0 && <p className="text-muted">You have no saved addresses yet.</p>}
       <ul className="space-y-4">
         {data.map((address) => (

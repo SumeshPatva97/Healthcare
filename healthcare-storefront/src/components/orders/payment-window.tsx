@@ -14,7 +14,7 @@ export function PaymentWindow({ order: { id, number, totalPaise }, accessKey, wi
   if (window?.provider !== "local") {
     return (
       <div className={box}>
-        <h1 className="display text-4xl">Online payment is not available right now</h1>
+        <h1 className="headline text-4xl">Online payment is not available right now</h1>
         <p>Order {number} is saved and nothing has been paid. Please try again in a few minutes.</p>
         <p><TextLink href={back}>Back to your order</TextLink></p>
       </div>
@@ -22,7 +22,7 @@ export function PaymentWindow({ order: { id, number, totalPaise }, accessKey, wi
   }
   return (
     <div className={box}>
-      <h1 className="display text-4xl">Test payment</h1>
+      <h1 className="headline text-4xl">Test payment</h1>
       <p className="font-semibold text-warning">No money is taken.</p>
       <p>Order {number}: <strong>{formatPaise(totalPaise)}</strong></p>
       <div className="flex flex-wrap items-end gap-3">

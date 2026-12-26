@@ -23,7 +23,7 @@ export default async function BrandPage({ params, searchParams }: PageProps<"/br
       <Breadcrumbs crumbs={[{ name: "Home", path: "/" }, { name: "Brands", path: "/brands" }, { name, path }]} />
       <div className="space-y-2 py-4 sm:py-8">
         <p className="eyebrow">Brand</p>
-        <h1 className="display text-5xl break-words sm:text-7xl">{name}</h1>
+        <h1 className="headline text-5xl break-words sm:text-7xl">{name}</h1>
       </div>
       <ProductList path={path} listing={await listingOf(searchParams)} brand={value} />
     </div>

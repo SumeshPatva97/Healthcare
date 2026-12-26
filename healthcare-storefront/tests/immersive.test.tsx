@@ -181,6 +181,14 @@ describe("Home", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Everyday health");
   });
 
+  it("shows a picture chosen in the admin panel in place of the jar", () => {
+    const image = { id: "1", url: "/monsoon.jpg", alt: "Rain on leaves", width: 800, height: 600 };
+    render(<Home page={page([{ type: "hero", title: "Monsoon care", text: null, linkLabel: null, href: null, image }])} data={empty} />);
+    expect(screen.getByRole("img", { name: "Rain on leaves" })).toHaveAttribute("src", "/monsoon.jpg");
+    expect(screen.queryByText(/The jar is an illustration/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Explore by need" })).toBeNull();
+  });
+
   it("shows ingredients and reviews as they were written, linked to their product", () => {
     render(<Home page={null} data={{ ...empty, ingredients: [{ name: "Ashwagandha root", products: [{ name: "Tablets", slug: "tablets" }] }], voices: [{ id: "1", rating: 2, title: null, text: "Too sweet for me.", authorName: "A. K.", createdAt: "2026-12-01T00:00:00.000Z", product: { name: "Tablets", slug: "tablets" } }] as unknown as HomeData["voices"] }} />);
     expect(screen.getByRole("heading", { name: "Ashwagandha root" })).toBeInTheDocument();

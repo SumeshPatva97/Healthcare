@@ -6,5 +6,5 @@ type ProductImageProps = { image: components["schemas"]["Image"]; priority?: boo
 export function ProductImage({ image, priority = false, alt = image.alt, className = "" }: ProductImageProps) {
   // The media service already delivers images in the right size.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={image.url} alt={alt} width={image.width} height={image.height} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} className={`aspect-square w-full object-contain ${className}`} />;
+  return <img src={image.url} alt={alt} width={image.width} height={image.height} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} className={`aspect-square w-full object-cover ${className}`} />;
 }

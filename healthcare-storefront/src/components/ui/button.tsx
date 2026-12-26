@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 const variants = {
-  primary: "bg-accent text-on-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] hover:bg-accent-hover",
+  primary: "bg-pop text-on-pop shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] hover:bg-pop-hover",
   secondary: "border border-control bg-surface text-ink shadow-[inset_0_1px_0_var(--glass-shine)] hover:border-gold hover:bg-raised",
   danger: "border border-danger bg-surface text-danger hover:bg-raised",
 };

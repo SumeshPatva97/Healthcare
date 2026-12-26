@@ -1,10 +1,14 @@
 import { PerformanceMonitor } from "@react-three/drei/core/PerformanceMonitor";
 import { Canvas } from "@react-three/fiber";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { NeutralToneMapping } from "three";
 import { limitQuality, oneLower, type Quality } from "@/lib/quality";
 import { useMoving, useTheme } from "@/lib/use-quality";
+import type { Theme } from "@/lib/theme";
 import { Studio } from "./studio";
 
+/** Neutral tones keep coral coral. The usual film look would turn it into peach. */
+const EXPOSURE: Record<Theme, number> = { dark: 0.62, light: 0.55 };
 const PIXELS: Record<Quality, [number, number]> = { static: [1, 1], low: [0.75, 1.25], balanced: [1, 1.5], high: [1, 2] };
 
 /** A mistake in a scene must never take the page with it. */
@@ -51,10 +55,12 @@ type StageProps = {
   interactive?: boolean;
   /** Keeps the drawing, so it can be saved as a picture. */
   keep?: boolean;
+  /** Light for a picture that is the same in both themes. */
+  light?: Theme;
 };
 
 /** A canvas with studio light. It draws only while it can be seen, and lowers the quality when it cannot keep up. */
-export function Stage({ quality, children, camera = { position: [0, 0, 11], fov: 30 }, onReady, onFail, interactive = false, keep = false }: StageProps) {
+export function Stage({ quality, children, camera = { position: [0, 0, 11], fov: 30 }, onReady, onFail, interactive = false, keep = false, light }: StageProps) {
   const [place, seen] = useOnScreen();
   const theme = useTheme();
   const moving = useMoving();
@@ -69,14 +75,14 @@ export function Stage({ quality, children, camera = { position: [0, 0, 11], fov:
           camera={camera}
           dpr={PIXELS[quality]}
           frameloop={!seen ? "never" : moving && !interactive ? "always" : "demand"}
-          gl={{ alpha: true, antialias: true, powerPreference: quality === "high" ? "high-performance" : "default", preserveDrawingBuffer: keep }}
+          gl={{ alpha: true, antialias: true, toneMapping: NeutralToneMapping, toneMappingExposure: EXPOSURE[light ?? theme], powerPreference: quality === "high" ? "high-performance" : "default", preserveDrawingBuffer: keep }}
           onCreated={({ gl }) => {
             gl.domElement.addEventListener("webglcontextlost", giveUp);
             // After the first drawing is on screen.
             requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()));
           }}
         >
-          <Studio theme={theme} />
+          <Studio theme={light ?? theme} />
           {children}
           {moving && !interactive && <PerformanceMonitor bounds={() => [38, 1000]} iterations={8} flipflops={Infinity} onDecline={() => limitQuality(oneLower(quality))} />}
         </Canvas>

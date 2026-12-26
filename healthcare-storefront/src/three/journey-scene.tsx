@@ -65,7 +65,7 @@ function Dust({ quality, time }: { quality: Quality; time: RefObject<number> }) 
     if (cloud.current) cloud.current.rotation.set(Math.sin(time.current * 0.06) * 0.08, time.current * 0.02, 0);
   });
   return (
-    <group ref={cloud}><points geometry={dust}><pointsMaterial color={COLOURS.gold} size={0.028} transparent opacity={0.55} depthWrite={false} /></points></group>
+    <group ref={cloud}><points geometry={dust}><pointsMaterial color={COLOURS.cream} size={0.028} transparent opacity={0.55} depthWrite={false} /></points></group>
   );
 }
 

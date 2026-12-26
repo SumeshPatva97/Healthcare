@@ -17,7 +17,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/account/q
   const quotes = await load(api.GET("/v1/store/quotes", { params: { query: { page, pageSize: PAGE_SIZE } } }));
   return (
     <>
-      <h1 className="display text-4xl">Your quotes</h1>
+      <h1 className="headline text-4xl">Your quotes</h1>
       {!quotes && <p className="text-muted">Quotes are for approved business accounts. <TextLink href="/account/business">See your business account</TextLink></p>}
       {quotes?.meta.total === 0 && <p className="text-muted">There are no quotes yet. For a large order, ask for a quote at checkout.</p>}
       {quotes && (

@@ -25,7 +25,7 @@ export function AccountNav() {
             <Link
               href={href}
               aria-current={path === href ? "page" : undefined}
-              className="flex min-h-11 items-center rounded-xl px-4 font-semibold hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:text-accent-text"
+              className="flex min-h-11 items-center rounded-full px-4 font-semibold hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:text-accent-text"
             >
               {label}
             </Link>

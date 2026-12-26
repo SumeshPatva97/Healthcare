@@ -30,7 +30,7 @@ export function SiteFooter({ menu }: { menu: Menu }) {
           </ul>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-6 border-t border-line pt-8">
-          <p className="display text-6xl text-ink sm:text-8xl">Healtheasy</p>
+          <p className="headline text-6xl text-ink sm:text-8xl">Healtheasy</p>
           <QualityChoiceField />
         </div>
       </div>

@@ -33,7 +33,8 @@ const pairs = [
   ...["border-strong", "focus", "accent"].flatMap((colour) => surfaces.map((surface) => [colour, surface, 3])),
 ];
 
-const storePairs = [...pairs, ...surfaces.map((surface) => ["gold", surface, 4.5]), ["on-bar", "bar", 4.5], ["bar-link", "bar", 4.5]];
+// In light, a coral button is known by its dark words, because coral itself is too close to cream.
+const storePairs = [...pairs, ["on-pop", "pop", 4.5], ["on-pop", "pop-hover", 4.5], ...surfaces.map((surface) => ["gold", surface, 4.5]), ["on-bar", "bar", 4.5], ["bar-link", "bar", 4.5]];
 
 let checked = 0;
 for (const [app, file, wanted] of [["storefront", "store-tokens.css", storePairs], ["admin-panel", "tokens.css", pairs]]) {

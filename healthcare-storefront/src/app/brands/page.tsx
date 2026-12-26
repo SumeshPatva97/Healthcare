@@ -11,13 +11,13 @@ export default async function BrandsPage() {
   return (
     <div className="space-y-8">
       <Breadcrumbs crumbs={[{ name: "Home", path: "/" }, { name: "Brands", path: "/brands" }]} />
-      <h1 className="display text-5xl sm:text-7xl">Brands</h1>
+      <h1 className="headline text-5xl sm:text-7xl">Brands</h1>
       {brands.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {brands.map(({ name, value, count }) => (
             <li key={value} data-reveal>
               <Link href={`/brands/${value}`} className="card group flex h-full min-h-44 flex-col justify-between p-6 transition-colors hover:border-gold">
-                <span className="display text-4xl break-words transition-transform duration-300 group-hover:translate-x-1">{name}</span>
+                <span className="headline text-4xl break-words transition-transform duration-300 group-hover:translate-x-1">{name}</span>
                 <span className="text-muted">{count} {count === 1 ? "product" : "products"}</span>
               </Link>
             </li>

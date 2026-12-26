@@ -14,7 +14,7 @@ export default async function ComplaintsPage({ searchParams }: PageProps<"/compl
   const [{ data: support }, { data: account }] = await Promise.all([api.GET("/v1/store/support"), api.GET("/v1/store/account")]);
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="display text-4xl">Complaints</h1>
+      <h1 className="headline text-4xl">Complaints</h1>
       <p className="text-muted">Tell us what went wrong. We answer within 48 hours and settle every complaint within one month.</p>
       {support && (support.grievanceOfficer || support.email || support.phone) && (
         <Panel title="Who handles your complaint">

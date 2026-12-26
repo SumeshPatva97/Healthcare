@@ -9,7 +9,7 @@ import type { Quality } from "@/lib/quality";
 /** Steps around a round shape. */
 export const roundness = (quality: Quality) => ({ static: 48, low: 48, balanced: 80, high: 128 })[quality];
 
-export const COLOURS = { glass: "#12664a", gold: "#d8b56b", ivory: "#f3ecd9", leaf: "#4f8f5c", leafDark: "#1f5b3c", seed: "#b98a4a", amber: "#e0a13d" };
+export const COLOURS = { forest: "#23452f", cream: "#f5eddc", coral: "#ff7a59", leaf: "#6fa877", leafDark: "#2c6143", seed: "#d0a06a" };
 
 /** A shape that frees its memory on the graphics card when it is no longer used. The maker must stand outside the component. */
 export function useShape<T extends BufferGeometry | Texture>(make: (steps: number) => T, steps = 0): T {
@@ -87,19 +87,19 @@ export function drawLabel(): CanvasTexture {
   canvas.width = 2048;
   canvas.height = 426;
   const pen = canvas.getContext("2d")!;
-  pen.fillStyle = COLOURS.ivory;
+  pen.fillStyle = COLOURS.forest;
   pen.fillRect(0, 0, 2048, 426);
-  pen.fillStyle = "#b08a3c";
+  pen.fillStyle = COLOURS.coral;
   for (const y of [26, 394]) pen.fillRect(0, y, 2048, 5);
   pen.textAlign = "center";
   for (const middle of [512, 1536]) {
-    pen.fillStyle = "#12382a";
+    pen.fillStyle = COLOURS.cream;
     pen.font = '400 150px "Instrument Serif", Georgia, serif';
     pen.fillText("Healtheasy", middle, 262);
-    pen.fillStyle = "#6d5a2c";
+    pen.fillStyle = "#ffc3b2";
     pen.font = '600 34px "Manrope Variable", sans-serif';
     pen.fillText("Everyday health, clearly explained", middle, 330);
-    pen.strokeStyle = "#2f7a55";
+    pen.strokeStyle = COLOURS.coral;
     pen.lineWidth = 5;
     pen.beginPath();
     pen.moveTo(middle, 128);
@@ -115,15 +115,9 @@ export function drawLabel(): CanvasTexture {
   return texture;
 }
 
-export function Glass({ quality }: { quality: Quality }) {
-  // Looking through real glass draws the scene twice, so only strong graphics do it.
-  return quality === "high" ? (
-    <meshPhysicalMaterial color={COLOURS.glass} roughness={0.08} metalness={0} clearcoat={1} clearcoatRoughness={0.05} transmission={0.72} thickness={1.4} ior={1.45} attenuationColor="#0b5a3e" attenuationDistance={1.1} envMapIntensity={1.1} side={DoubleSide} />
-  ) : (
-    <meshPhysicalMaterial color={COLOURS.glass} roughness={0.16} metalness={0.1} clearcoat={1} clearcoatRoughness={0.08} envMapIntensity={1.25} />
-  );
-}
-export const Gold = () => <meshStandardMaterial color={COLOURS.gold} metalness={1} roughness={0.24} envMapIntensity={1.15} />;
+/** Glazed cream. It stands out on forest green as well as on cream, together with a dark label. */
+export const Ceramic = ({ colour = COLOURS.cream }: { colour?: string }) => <meshPhysicalMaterial color={colour} roughness={0.24} clearcoat={1} clearcoatRoughness={0.08} envMapIntensity={0.85} />;
+export const Coral = ({ colour = COLOURS.coral }: { colour?: string }) => <meshPhysicalMaterial color={colour} roughness={0.34} clearcoat={0.7} clearcoatRoughness={0.2} envMapIntensity={0.8} />;
 export const Leaf = () => <meshStandardMaterial vertexColors side={DoubleSide} roughness={0.5} envMapIntensity={0.7} />;
 
 export function Jar({ quality, lid }: { quality: Quality; /** The lid is moved by the scene. */ lid?: Ref<Group> }) {
@@ -131,21 +125,21 @@ export function Jar({ quality, lid }: { quality: Quality; /** The lid is moved b
   const [body, cap, wrap, print] = [useShape(makeJar, steps), useShape(makeLid, steps), useShape(makeLabel, steps), useShape(drawLabel)];
   return (
     <group>
-      <mesh geometry={body}><Glass quality={quality} /></mesh>
+      <mesh geometry={body}><Ceramic /></mesh>
       {/* The seam of the label is at the back. */}
       <mesh geometry={wrap} rotation-y={-PI / 2}><meshStandardMaterial map={print} roughness={0.55} envMapIntensity={0.55} /></mesh>
-      <group ref={lid} position-y={2.28}><mesh geometry={cap}><Gold /></mesh></group>
+      <group ref={lid} position-y={2.28}><mesh geometry={cap}><Coral /></mesh></group>
     </group>
   );
 }
 
-export function Capsule({ quality, colour = COLOURS.amber, ...place }: { quality: Quality; colour?: string } & ThreeElements["group"]) {
+export function Capsule({ quality, colour = COLOURS.coral, ...place }: { quality: Quality; colour?: string } & ThreeElements["group"]) {
   const steps = roundness(quality);
   const half = useShape(makeHalfCapsule, steps);
   return (
     <group {...place}>
       <mesh geometry={half}><meshPhysicalMaterial color={colour} roughness={0.12} clearcoat={1} clearcoatRoughness={0.05} side={DoubleSide} /></mesh>
-      <mesh geometry={half} rotation-x={PI} scale={0.965} position-y={0.03}><meshPhysicalMaterial color={COLOURS.ivory} roughness={0.18} clearcoat={0.8} side={DoubleSide} /></mesh>
+      <mesh geometry={half} rotation-x={PI} scale={0.965} position-y={0.03}><meshPhysicalMaterial color={COLOURS.cream} roughness={0.18} clearcoat={0.8} side={DoubleSide} /></mesh>
     </group>
   );
 }

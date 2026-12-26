@@ -22,7 +22,7 @@ export type HeadingLevel = "h2" | "h3";
 /** Cards come one level below the title of their section, if it has one. */
 export const below = (title: string | null): HeadingLevel => (title ? "h3" : "h2");
 
-export const Title = ({ children }: { children: ReactNode }) => children && <h2 className="display text-3xl text-balance sm:text-4xl">{children}</h2>;
+export const Title = ({ children }: { children: ReactNode }) => children && <h2 className="headline text-3xl text-balance sm:text-4xl">{children}</h2>;
 export const ButtonLink = ({ linkLabel, href, quiet }: { linkLabel: string | null; href: string | null; quiet?: boolean }) =>
   linkLabel && href && <Link href={href} className={quiet ? quietButton : linkButton}>{linkLabel}</Link>;
 /** An empty line starts a new paragraph. */

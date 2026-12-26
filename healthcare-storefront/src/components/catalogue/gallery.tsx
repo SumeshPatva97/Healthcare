@@ -29,7 +29,7 @@ export function Gallery({ images, name, morph, model }: GalleryProps) {
   const arrow = "absolute top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-bar text-on-bar hover:text-bar-link";
   return (
     <section aria-label="Pictures" className="space-y-3">
-      <div className="relative overflow-hidden rounded-xl border border-line bg-raised">
+      <div className="relative overflow-hidden rounded-3xl border border-line bg-photo">
         {/* A new key stops the previous picture from staying while the next one loads. */}
         {turning && model ? <ProductViewer url={model} name={name} quality={quality === "static" ? "low" : quality} onFail={giveUp} />
           : morph ? <ViewTransition name={morph} share="morph" default="none">{picture}</ViewTransition> : picture}

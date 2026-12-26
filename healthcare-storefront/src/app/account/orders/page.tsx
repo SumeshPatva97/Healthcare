@@ -19,7 +19,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/account/o
   const { data, meta } = await required(api.GET("/v1/store/orders", { params: { query: { page, pageSize: PAGE_SIZE } } }));
   return (
     <>
-      <h1 className="display text-4xl">Your orders</h1>
+      <h1 className="headline text-4xl">Your orders</h1>
       {meta.total === 0 && <p className="text-muted">You have not ordered anything yet. <TextLink href="/products">See all products</TextLink></p>}
       <ul className="space-y-4">
         {data.map((order) => {
