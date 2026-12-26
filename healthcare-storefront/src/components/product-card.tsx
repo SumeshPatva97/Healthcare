@@ -63,7 +63,7 @@ export function ProductCard({ product, priority, heading: Heading = "h3", tools,
 export function ProductGrid({ products, priority = false, heading, morph }: { products: ProductCardData[] } & Pick<ProductCardProps, "priority" | "heading" | "morph">) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3 xl:grid-cols-4">
-      {products.map((product, index) => <li key={product.id} data-reveal={index > 2 ? "" : undefined}><ProductCard product={product} priority={priority && index === 0} heading={heading} morph={morph} tools={<><WishlistHeart productId={product.id} productName={product.name} /><QuickView slug={product.slug} name={product.name} /></>} /></li>)}
+      {products.map((product, index) => <li key={product.id} data-reveal={index > 3 ? "" : undefined}><ProductCard product={product} priority={priority && index === 0} heading={heading} morph={morph} tools={<><WishlistHeart productId={product.id} productName={product.name} /><QuickView slug={product.slug} name={product.name} /></>} /></li>)}
     </ul>
   );
 }

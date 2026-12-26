@@ -232,8 +232,8 @@ body::before {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--pop) 14%, transparent), transparent 70%),
-    radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--on-bar) 9%, transparent), transparent 70%);
+    radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--pop) 7%, transparent), transparent 70%),
+    radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--on-bar) 7%, transparent), transparent 70%);
 }
 
 @media print {

@@ -8,7 +8,7 @@ import type { Theme } from "@/lib/theme";
 import { Studio } from "./studio";
 
 /** Neutral tones keep coral coral. The usual film look would turn it into peach. */
-const EXPOSURE: Record<Theme, number> = { dark: 0.62, light: 0.55 };
+const EXPOSURE: Record<Theme, number> = { dark: 0.85, light: 0.55 };
 const PIXELS: Record<Quality, [number, number]> = { static: [1, 1], low: [0.75, 1.25], balanced: [1, 1.5], high: [1, 2] };
 
 /** A mistake in a scene must never take the page with it. */
