@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-extrabold text-balance">{children}</h1>
+      <h1 className="min-w-0 text-3xl font-extrabold text-balance">{children}</h1>
       {action}
     </div>
   );
@@ -21,7 +21,7 @@ export function Panel({ title, children }: { title: string; children: ReactNode 
 
 export function Details({ items }: { items: [label: string, value: ReactNode][] }) {
   return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
       {items.map(([label, value]) => (
         <div key={label}>
           <dt className="text-sm text-muted">{label}</dt>
@@ -67,7 +67,8 @@ export function ListFilters({ q, status, statuses, searchLabel, more = [] }: Sea
       {[{ name: "status", label: "Status", value: status, options: statuses }, ...more].map((filter) => (
         <label key={filter.name} className="block">
           <span className="mb-1.5 block font-semibold">{filter.label}</span>
-          <select name={filter.name} defaultValue={filter.value ?? ""} className={box}>
+          {/* The key makes the box follow a link to another filter, which keeps the page. */}
+          <select key={filter.value} name={filter.name} defaultValue={filter.value ?? ""} className={box}>
             <option value="">All</option>
             {filter.options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -95,7 +96,7 @@ type PagerProps = { meta: { page: number; pageSize: number; total: number }; que
 
 export function Pager({ meta: { page, pageSize, total }, query }: PagerProps) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages === 1) return null;
+  if (pages === 1 && page === 1) return null;
   const href = (target: number) => {
     const params = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => (value ? [[key, value]] : [])));
     params.set("page", String(target));
@@ -103,7 +104,7 @@ export function Pager({ meta: { page, pageSize, total }, query }: PagerProps) {
   };
   return (
     <nav aria-label="Pages" className="flex items-center gap-4">
-      {page > 1 && <Link href={href(page - 1)} className={textLink}>Previous</Link>}
+      {page > 1 && <Link href={href(Math.min(page - 1, pages))} className={textLink}>Previous</Link>}
       <span className="text-muted">Page {page} of {pages}</span>
       {page < pages && <Link href={href(page + 1)} className={textLink}>Next</Link>}
     </nav>

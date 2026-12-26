@@ -2,9 +2,10 @@ import type { OrderStatus, Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../lib/errors.js";
 import type { Transaction } from "../../lib/services.js";
 import { found } from "../access/actor.js";
+import { couponKey } from "../cart/pricing.js";
 import { notify, notifyStaff } from "../notifications/notify.js";
 import { createRefund } from "../payments/refunds.js";
-import { releaseCoupon } from "../pricing/coupons.js";
+import { redeemCoupon, releaseCoupon } from "../pricing/coupons.js";
 import { returnUntil } from "../returns/rules.js";
 import { readSetting } from "../settings/settings.js";
 import { confirmReservations, heldUnits, releaseStock, reserveStock } from "../stock/stock.js";
@@ -71,9 +72,12 @@ const unitsIn = (order: FullOrder) => order.items.reduce((sum, { quantity }) => 
 
 /** Confirms an order if its stock is still held or can be held again. Returns false when there is not enough stock. */
 export async function confirmOrder(tx: Transaction, order: FullOrder, by: By, note: string | null = null): Promise<boolean> {
-  const held = (await heldUnits(tx, order.reservationRef)) === unitsIn(order);
-  if (!held && !(await holdAgain(tx, order, new Date()))) return false;
+  // Confirmed before they are counted: this waits for a job that is giving the same units back.
   await confirmReservations(tx, order.reservationRef);
+  if ((await heldUnits(tx, order.reservationRef)) !== unitsIn(order)) {
+    if (!(await holdAgain(tx, order, new Date()))) return false;
+    await confirmReservations(tx, order.reservationRef);
+  }
   await moveTo(tx, order, "CONFIRMED", by, { note, confirmedAt: new Date(), reservedUntil: null, codeHash: null, codeExpiresAt: null });
   await notify(tx, { template: "order.confirmed", about: { order: order.publicId }, to: order });
   return true;
@@ -85,7 +89,11 @@ export async function cancelOrder(tx: Transaction, order: FullOrder, by: By, rea
   await moveTo(tx, order, "CANCELLED", by, { note: reason, cancelReason: reason, reservedUntil: null });
   await releaseCoupon(tx, order.publicId);
   await releaseStock(tx, order.reservationRef, "RELEASED");
-  await notify(tx, { template: "order.cancelled", about: { order: order.publicId }, to: { email: order.email }, extra: { reason } });
+  // A buyer's own words are never sent, and a guest who never confirmed gets nothing: the address may be a stranger's.
+  const byBuyer = by === "CUSTOMER";
+  if (!byBuyer || order.customerId || order.confirmedAt) {
+    await notify(tx, { template: "order.cancelled", about: { order: order.publicId }, to: { email: order.email }, extra: { reason: byBuyer ? "You cancelled it." : reason } });
+  }
   if (order.payment?.status === "PAID") {
     await createRefund(tx, { order, reason: `Order cancelled: ${reason}`.slice(0, 500), requestedBy: typeof by === "object" ? { id: by.staffId } : null });
   }
@@ -100,6 +108,20 @@ export async function expireOrder(tx: Transaction, order: FullOrder): Promise<bo
   await releaseStock(tx, order.reservationRef, "RELEASED");
   await notify(tx, { template: "order.expired", about: { order: order.publicId }, to: { email: order.email } });
   return true;
+}
+
+/** Uses the coupon of an expired order again, by the rules of the day it was placed. Returns false when it is used up by now. */
+async function useCouponAgain(tx: Transaction, order: FullOrder): Promise<boolean> {
+  if (!order.couponCode) return true;
+  const customer = order.customerId ? await tx.customer.findUniqueOrThrow({ where: { id: order.customerId }, select: { publicId: true } }) : null;
+  const buyer = { business: order.organisationId ? { id: order.organisationId } : null };
+  try {
+    await redeemCoupon(tx, { code: order.couponCode, customerKey: couponKey(customer, order.phone), buyer, subtotalPaise: order.subtotalPaise, reference: order.publicId, now: order.createdAt });
+    return true;
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    return false;
+  }
 }
 
 /** Records money that has arrived, and does what the order needs. Returns what was done, in words. */
@@ -119,13 +141,14 @@ export async function recordPayment(tx: Transaction, order: FullOrder, received:
 
   const late = order.status === "EXPIRED";
   if (order.status === "PENDING" || late) {
-    if (await confirmOrder(tx, order, by, late ? "Paid after the time to pay had run out" : null)) {
+    const couponHolds = !late || (await useCouponAgain(tx, order));
+    if (couponHolds && (await confirmOrder(tx, order, by, late ? "Paid after the time to pay had run out" : null))) {
       if (late) await needAttention(tx, order, "Paid after the time to pay had run out. Stock was still available, so the order goes ahead.");
       return late ? "Paid late, order confirmed" : "Order confirmed";
     }
-    await cancelOrder(tx, order, "SYSTEM", "Sold out before the payment arrived");
-    await needAttention(tx, order, "Paid too late: the products were sold out. The order was cancelled and the refund was started.");
-    return "Paid late without stock, refund started";
+    await cancelOrder(tx, order, "SYSTEM", couponHolds ? "Sold out before the payment arrived" : "The coupon was used up before the payment arrived");
+    await needAttention(tx, order, `Paid too late: ${couponHolds ? "the products were sold out" : "the coupon was used up"}. The order was cancelled and the refund was started.`);
+    return `Paid late without ${couponHolds ? "stock" : "coupon"}, refund started`;
   }
   await createRefund(tx, { order, reason: "Payment arrived after the order was cancelled", requestedBy: null });
   await needAttention(tx, order, "A payment arrived after the order was cancelled. The refund was started.");

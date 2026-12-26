@@ -15,7 +15,7 @@ const form = (name: string, value: string) => {
 };
 
 describe("amounts and times", () => {
-  it.each([["1,299.5", 129950], ["0.07", 7], ["19.99", 1999], ["250", 25000], ["12.345", NaN], ["-5", NaN], ["abc", NaN], ["", NaN]])("reads %s rupees", (text, paise) => {
+  it.each([["1,299.5", 129950], ["0.07", 7], ["19.99", 1999], ["250", 25000], ["1,00,000", 10000000], ["499,50", NaN], ["12.345", NaN], ["-5", NaN], ["abc", NaN], ["", NaN]])("reads %s rupees", (text, paise) => {
     expect(toPaise(text)).toBe(paise);
   });
 

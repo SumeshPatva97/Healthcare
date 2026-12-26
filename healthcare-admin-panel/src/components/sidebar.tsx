@@ -35,7 +35,8 @@ const items = [
 ];
 
 type SidebarProps = { name: string; role: RoleKey; permissions: string[] };
-const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-semibold hover:bg-raised";
+// The menu scrolls, which would cut off an outline around the link.
+const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-semibold hover:bg-raised focus-visible:-outline-offset-3!";
 
 export function Sidebar({ name, role, permissions }: SidebarProps) {
   const visible = items.filter(({ permission }) => !permission || permissions.includes(permission));

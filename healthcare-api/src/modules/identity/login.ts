@@ -1,10 +1,11 @@
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
+import { busyTransaction } from "../../lib/transactions.js";
 import { writeAudit, type Actor, type RequestMeta } from "../audit/audit.js";
 import { REALMS, tables, type Realm } from "./realm.js";
 import { createSession, revokeAllSessions, revokeSession } from "./sessions.js";
-import { assertNotBlocked, clearFailures, recordFailure } from "./throttle.js";
+import { assertNotBlocked, clearFailures, recordFailure, startAttempt } from "./throttle.js";
 import { consumeLink, type Purpose } from "./tokens.js";
 import { confirmSetup, removeTwoFactor, verifyCode } from "./two-factor.js";
 
@@ -25,11 +26,13 @@ export async function checkPassword<T extends Person & { passwordHash: string | 
 ): Promise<T> {
   const key = passwordKey(realm, email);
   await assertNotBlocked(db, key);
-  if ((await verifyPassword(person?.passwordHash, password)) && person) {
-    await clearFailures(db, key);
-    return person;
-  }
-  await db.$transaction(async (tx) => {
+  const correct = await verifyPassword(person?.passwordHash, password);
+  const accepted = await busyTransaction(db, async (tx) => {
+    await startAttempt(tx, key);
+    if (correct && person) {
+      await clearFailures(tx, key);
+      return person;
+    }
     const failures = await recordFailure(tx, key);
     await writeAudit(tx, meta, {
       actor: { type: "ANONYMOUS" },
@@ -37,14 +40,16 @@ export async function checkPassword<T extends Person & { passwordHash: string | 
       entity: { type: realm, id: person?.publicId ?? null },
       changes: { email, failures },
     });
+    return null;
   });
-  throw new AppError("UNAUTHENTICATED", "The email or password is not correct.");
+  if (!accepted) throw new AppError("UNAUTHENTICATED", "The email or password is not correct.");
+  return accepted;
 }
 
 export async function checkTwoFactorCode({ db, keys }: Services, realm: Realm, meta: RequestMeta, person: Person, code: string): Promise<void> {
   const key = codeKey(realm, person.id);
-  await assertNotBlocked(db, key);
-  const accepted = await db.$transaction(async (tx) => {
+  const accepted = await busyTransaction(db, async (tx) => {
+    await startAttempt(tx, key);
     const method = await verifyCode(tx, keys, realm, person.id, code);
     if (method) {
       await clearFailures(tx, key);
@@ -77,8 +82,8 @@ export async function upgradeSession({ db }: Services, realm: Realm, meta: Reque
 /** Turns 2FA on, ends every other session and returns a new one with the recovery codes. */
 export async function finishTwoFactorSetup({ db, keys }: Services, realm: Realm, meta: RequestMeta, person: Person, code: string) {
   const key = codeKey(realm, person.id);
-  await assertNotBlocked(db, key);
-  const result = await db.$transaction(async (tx) => {
+  const result = await busyTransaction(db, async (tx) => {
+    await startAttempt(tx, key);
     const recoveryCodes = await confirmSetup(tx, keys, realm, person.id, code);
     if (!recoveryCodes) {
       await recordFailure(tx, key);

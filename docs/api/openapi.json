@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Healtheasy API",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "components": {
     "schemas": {
@@ -2835,6 +2835,9 @@
               "contactPhone": {
                 "type": "string"
               },
+              "version": {
+                "type": "string"
+              },
               "priceListId": {
                 "type": [
                   "string",
@@ -2945,6 +2948,7 @@
             "required": [
               "contactName",
               "contactPhone",
+              "version",
               "priceListId",
               "documents",
               "members",
@@ -10081,6 +10085,13 @@
               "grievance.received",
               "grievance.reply",
               "grievance.resolved",
+              "business.approved",
+              "business.rejected",
+              "business.suspended",
+              "business.closed",
+              "business.information",
+              "privacy.completed",
+              "privacy.rejected",
               "staff.attention",
               "staff.new_quote",
               "staff.new_return",
@@ -15394,8 +15405,15 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 40
                   }
-                }
+                },
+                "required": [
+                  "version"
+                ]
               }
             }
           }
@@ -15427,6 +15445,64 @@
     "/v1/admin/organisations/{id}/reject": {
       "post": {
         "summary": "Reject an application",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organisation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/organisations/{id}/close": {
+      "post": {
+        "summary": "Close a suspended business for good. Its orders and invoices stay.",
         "parameters": [
           {
             "schema": {
@@ -29389,6 +29465,13 @@
                 "grievance.received",
                 "grievance.reply",
                 "grievance.resolved",
+                "business.approved",
+                "business.rejected",
+                "business.suspended",
+                "business.closed",
+                "business.information",
+                "privacy.completed",
+                "privacy.rejected",
                 "staff.attention",
                 "staff.new_quote",
                 "staff.new_return",
@@ -29503,6 +29586,13 @@
                 "grievance.received",
                 "grievance.reply",
                 "grievance.resolved",
+                "business.approved",
+                "business.rejected",
+                "business.suspended",
+                "business.closed",
+                "business.information",
+                "privacy.completed",
+                "privacy.rejected",
                 "staff.attention",
                 "staff.new_quote",
                 "staff.new_return",

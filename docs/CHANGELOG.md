@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0 (2026-12-26)
+
+- A security, money and accessibility review of all three apps. All high and medium problems are fixed; the [test report](TEST_REPORT.md) lists them.
+- The public catalogue answers much faster when many people browse. A change in the admin panel can take 10 seconds to appear in the store.
+- Emails about business decisions and data requests are tried again when sending fails.
+- A suspended business can be closed for good. Its GSTIN can then be used in a new application.
+- Changing the bank account for transfers asks for a two-factor code.
+- Approving a business that changed since the page was opened is refused.
+- Deleting content in the admin panel needs a second step. Forms keep the typed text when the connection is lost.
+- Ended logins and old messages are removed automatically.
+- New scripts measure the load and check that a backup can be restored.
+- The [launch checklist](LAUNCH_CHECKLIST.md) lists what is still needed before going live.
+- The automatic checks use Node.js 26. Version 22.12 still works for development.
+
 ## 0.7.0 (2026-12-26)
 
 - Six reports in the admin panel: sales, orders, stock, near-expiry, refunds and leads, with dates, a chart and tables.

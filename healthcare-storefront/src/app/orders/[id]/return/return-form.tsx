@@ -5,7 +5,7 @@ import { ActionForm, FormField, FormSelect, FormTextArea } from "@/components/ui
 import { formatDate } from "@/lib/labels";
 import { orderPath, type StoreOrder, type StoreReturn } from "@/lib/orders";
 import { sendReturn } from "./actions";
-import { ItemsProblem } from "./items-problem";
+import { ItemsGroup } from "./items-problem";
 import { PhotoField } from "./photo-field";
 
 const REASONS: Record<StoreReturn["reason"], string> = {
@@ -47,12 +47,11 @@ export function ReturnForm({ order, returns, accessKey }: { order: StoreOrder; r
       </div>
       <ActionForm action={sendReturn.bind(null, holder)} submitLabel="Send return request" className="space-y-6" noValidate>
         <Panel title="What do you want to return?">
-          <div className="space-y-5">
+          <ItemsGroup>
             {items.map(({ id, product, name, left }) => (
               <FormField key={id} label={`${product.name}, ${name}`} name={`quantity.${id}`} type="number" inputMode="numeric" min={0} max={left} required defaultValue={onlyOne ? 1 : 0} hint={`Units, up to ${left}`} />
             ))}
-            <ItemsProblem />
-          </div>
+          </ItemsGroup>
         </Panel>
         <Panel title="What is wrong?">
           <div className="space-y-5">

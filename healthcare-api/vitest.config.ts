@@ -9,6 +9,8 @@ export default defineConfig({
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],
           globalSetup: ["tests/integration/support/global-setup.ts"],
+          // Each file opens up to 10 database connections, and MySQL allows 151 together with the running apps.
+          maxWorkers: 8,
           testTimeout: 20_000,
           hookTimeout: 20_000,
         },

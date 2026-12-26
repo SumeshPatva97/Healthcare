@@ -65,6 +65,20 @@ describe("reservations", () => {
     expect(await findStockDifferences(db)).toEqual([]);
   });
 
+  it("gives other stock back when one reservation cannot be released", async () => {
+    const [broken, good] = [await h.createProduct(), await h.createProduct()];
+    const [{ level: brokenLevel }, { level }] = [await h.createBatch(broken.variant.id), await h.createBatch(good.variant.id)];
+    await reserve([{ variantId: broken.variant.id, quantity: 2 }], randomUUID(), inMinutes(-10));
+    await reserve([{ variantId: good.variant.id, quantity: 3 }], randomUUID(), inMinutes(-1));
+    await db.stockLevel.update({ where: { id: brokenLevel.id }, data: { reserved: 0 } });
+    await expect(releaseExpiredReservations(db)).rejects.toThrow();
+    const { reserved } = await levelOf(level.id);
+    await db.stockLevel.update({ where: { id: brokenLevel.id }, data: { reserved: 2 } });
+    await releaseExpiredReservations(db);
+    expect(reserved).toBe(0);
+    expect((await levelOf(brokenLevel.id)).reserved).toBe(0);
+  });
+
   it("does not let staff remove units that are promised to a customer", async () => {
     const { variant } = await h.createProduct();
     const batch = await h.createBatch(variant.id, { quantity: 10 });

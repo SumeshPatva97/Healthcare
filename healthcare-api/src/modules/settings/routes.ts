@@ -1,5 +1,7 @@
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
+import { AppError } from "../../lib/errors.js";
+import { hasRecentTwoFactor } from "../../http/guard.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { busyTransaction } from "../../lib/transactions.js";
 import { staffActor } from "../access/actor.js";
@@ -8,6 +10,8 @@ import { refreshSellUntil } from "../stock/shelf-life.js";
 import { businessSettings, checkoutSettings, leadSettings, readSetting, stockSettings } from "./settings.js";
 
 const settingsView = z.object({ stock: stockSettings, business: businessSettings, checkout: checkoutSettings, leads: leadSettings }).openapi("Settings");
+
+const BANK_DETAILS = ["bankAccountName", "bankAccountNumber", "bankIfsc", "bankName"];
 
 export function settingsRoutes({ db }: Services): RouteDefinition[] {
   const load = async (tx: Transaction) => ({ stock: await readSetting(tx, "stock"), business: await readSetting(tx, "business"), checkout: await readSetting(tx, "checkout"), leads: await readSetting(tx, "leads") });
@@ -34,6 +38,8 @@ export function settingsRoutes({ db }: Services): RouteDefinition[] {
             if (!value) continue;
             const changes = diff(await readSetting(tx, key), value);
             if (!changes) continue;
+            // Buyers send their money to this account.
+            if (BANK_DETAILS.some((name) => name in changes) && !hasRecentTwoFactor(staff)) throw new AppError("REAUTHENTICATION_REQUIRED", "Enter a new two-factor code to change the bank account.");
             await tx.setting.update({ where: { key }, data: { value } });
             if (key === "stock") await refreshSellUntil(tx);
             await writeAudit(tx, meta, { actor: staffActor(staff), action: "settings.changed", entity: { type: "settings", id: key }, changes });

@@ -44,6 +44,7 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       path: "/v1/store/content/layout",
       summary: "Menus, banners and popup for every page",
       access: open,
+      remember: true,
       responses: {
         200: {
           description: "What is live now",
@@ -65,6 +66,7 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       path: "/v1/store/content/pages/{slug}",
       summary: "A published page, policy or article. The home page is \"home\".",
       access: open,
+      remember: true,
       params: z.object({ slug }),
       responses: { 200: { description: "The page", schema: contentView } },
       async handler({ params }) {
@@ -91,6 +93,7 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       path: "/v1/store/content/articles",
       summary: "Published articles",
       access: open,
+      remember: true,
       query: z.object({ page: pageQuery.page, pageSize: pageQuery.pageSize }),
       responses: { 200: { description: "Latest first", schema: listOf(articleView) } },
       async handler({ query }) {
@@ -114,6 +117,7 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       path: "/v1/store/content/faqs",
       summary: "Published questions and answers",
       access: open,
+      remember: true,
       responses: { 200: { description: "By topic", schema: z.object({ data: z.array(faqView.pick({ id: true, topic: true, question: true, answer: true }).openapi("StoreFaq")) }) } },
       handler: async () => ({ data: (await db.faq.findMany({ where: { published: true }, orderBy: [{ topic: "asc" }, { position: "asc" }, { id: "asc" }] })).map(showFaq) }),
     }),

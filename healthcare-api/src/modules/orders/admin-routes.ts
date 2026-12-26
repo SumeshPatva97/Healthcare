@@ -101,7 +101,7 @@ export function orderAdminRoutes(services: Services): RouteDefinition[] {
         deliver: order.status === "DISPATCHED",
         undelivered: order.status === "DISPATCHED",
         addTransfer: order.paymentMethod === "BANK_TRANSFER" && !paid && order.status !== "CANCELLED",
-        refund: paid && order.payment!.refundedPaise < order.payment!.amountPaise && (order.status === "DELIVERED" || order.status === "DISPATCHED" || order.status === "UNDELIVERED"),
+        refund: paid && order.payment!.refundedPaise < order.payment!.amountPaise && order.status !== "PENDING" && order.status !== "CONFIRMED" && order.status !== "EXPIRED",
       },
     };
   }

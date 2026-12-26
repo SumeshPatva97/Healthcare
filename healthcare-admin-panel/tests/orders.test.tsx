@@ -160,6 +160,7 @@ describe("settings", () => {
   };
 
   it("shows rupees, saves paise and keeps every other rule as it was", async () => {
+    session.permissions = ["settings:read", "settings:update"];
     get.mockResolvedValue({ data: settings });
     render(await SettingsPage());
     const charge = screen.getByLabelText("Delivery charge, in rupees");

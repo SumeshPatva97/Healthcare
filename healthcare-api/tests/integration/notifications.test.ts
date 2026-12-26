@@ -166,13 +166,13 @@ describe("a message that fails", () => {
   });
 });
 
-it("deletes finished messages after 90 days, and keeps failed ones", async () => {
+it("deletes finished and failed messages after 90 days, and keeps those still to send", async () => {
   const recipient = newEmail();
   const old = new Date(Date.now() - 91 * 86_400_000);
-  const row = (status: "SENT" | "SKIPPED" | "FAILED", createdAt: Date) => ({ eventKey: randomUUID(), channel: "EMAIL" as const, recipient, template: "order.confirmed", data: {}, status, createdAt });
-  await db.notificationOutbox.createMany({ data: [row("SENT", old), row("SKIPPED", old), row("FAILED", old), row("SENT", new Date())] });
+  const row = (status: "SENT" | "SKIPPED" | "FAILED" | "PENDING", createdAt: Date) => ({ eventKey: randomUUID(), channel: "EMAIL" as const, recipient, template: "order.confirmed", data: {}, status, createdAt });
+  await db.notificationOutbox.createMany({ data: [row("SENT", old), row("SKIPPED", old), row("FAILED", old), row("PENDING", old), row("SENT", new Date())] });
   await cleanOutbox(db);
-  expect((await outbox(recipient)).map(({ status }) => status)).toEqual(["FAILED", "SENT"]);
+  expect((await outbox(recipient)).map(({ status }) => status)).toEqual(["PENDING", "SENT"]);
 });
 
 describe("message texts", () => {

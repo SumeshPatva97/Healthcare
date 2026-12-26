@@ -72,7 +72,7 @@ function Methods({ methods }: Pick<CheckoutPreview, "methods">) {
   const error = fields?.paymentMethod;
   const id = useId();
   return (
-    <fieldset aria-describedby={error && id} className="space-y-3">
+    <fieldset aria-describedby={error && id} data-invalid={error ? true : undefined} className="space-y-3">
       <legend className="sr-only">How do you want to pay?</legend>
       {methods.map(({ method, allowed, reason }) => {
         const checked = allowed && method === wanted;

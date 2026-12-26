@@ -26,9 +26,9 @@ export function textFrom(form: FormData, name: string): string {
 /** An empty box means "nothing", which the API expects as null. */
 export const optionalFrom = (form: FormData, name: string): string | null => textFrom(form, name).trim() || null;
 
-/** Amounts are typed in rupees and sent as whole paise. Anything unclear becomes NaN, which the API refuses beside the field. */
+/** Amounts are typed in rupees and sent as whole paise. Anything unclear, such as "499,50", becomes NaN, which the API refuses beside the field. */
 export function toPaise(text: string): number {
-  const [, rupees, paise = ""] = /^([\d,]+)(?:\.(\d{1,2}))?$/.exec(text.trim()) ?? [];
+  const [, rupees, paise = ""] = /^(\d+|\d{1,3}(?:,\d{2,3})*,\d{3})(?:\.(\d{1,2}))?$/.exec(text.trim()) ?? [];
   return rupees ? Number(rupees.replaceAll(",", "")) * 100 + Number(paise.padEnd(2, "0")) : NaN;
 }
 export const paiseFrom = (form: FormData, name: string) => toPaise(textFrom(form, name));

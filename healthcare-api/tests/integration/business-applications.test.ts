@@ -120,8 +120,9 @@ describe("deleting a document", () => {
     const staff = await harness.createStaff({ role: "admin" });
     for (let round = 0; round < 8; round++) {
       const organisation = await harness.createOrganisation();
+      const { version } = (await staff.client.get(`/v1/admin/organisations/${organisation.publicId}`)).body;
       const answers = await Promise.all([
-        staff.client.post(`/v1/admin/organisations/${organisation.publicId}/approve`, {}),
+        staff.client.post(`/v1/admin/organisations/${organisation.publicId}/approve`, { version }),
         organisation.owner.client.delete(`${APPLICATIONS}/${organisation.publicId}/documents/${organisation.documents[0]!.publicId}`),
       ]);
       expect([[200, 409], [409, 204]]).toContainEqual(answers.map(({ status }) => status));

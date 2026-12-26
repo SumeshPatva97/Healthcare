@@ -20,7 +20,9 @@ export async function readValues(services: Reader, template: TemplateKey, { extr
   if ("order" in data) values = await orderValues(services, template, data);
   else if ("quote" in data) values = await quoteValues(services, template, data);
   else if ("grievance" in data) values = await grievanceValues(services, template, data);
-  else values = await leadValues(services, template, data);
+  else if ("lead" in data) values = await leadValues(services, template, data);
+  else if ("business" in data) values = await businessValues(services, data);
+  else values = await privacyValues(services, data);
   return values && { ...values, ...extra };
 }
 
@@ -96,4 +98,15 @@ async function leadValues({ db, config }: Reader, template: TemplateKey, { lead:
   // `key` is the time the reminder was set for. It no longer fits when someone has dealt with it or moved it.
   if (template === "staff.lead_reminder" && lead.followUpAt?.toISOString() !== key) return null;
   return { name: lead.name, link: `${config.adminOrigin}/leads/${id}`, reason: lead.followUpNote ?? "" };
+}
+
+/** `key` is the decision that the message tells about. */
+async function businessValues({ db, config }: Reader, { business: id, key }: { business: string; key?: string }): Promise<Values | null> {
+  const review = await db.organisationReview.findFirst({ where: { id: BigInt(key ?? 0), organisation: { publicId: id } }, include: { organisation: true } });
+  return review && { name: review.organisation.legalName, reason: review.note ?? "None", link: `${config.storefrontOrigin}/account/business` };
+}
+
+async function privacyValues({ db }: Reader, { privacyRequest: id }: { privacyRequest: string }): Promise<Values | null> {
+  const request = await db.dataRequest.findUnique({ where: { publicId: id } });
+  return request && { reason: request.resolution ?? "" };
 }

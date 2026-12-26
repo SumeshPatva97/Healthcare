@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { sendOutbox } from "../../src/modules/notifications/outbox.js";
 import { createHarness } from "./support/harness.js";
+import { SHIP_TO } from "./support/orders.js";
 
 const h = createHarness();
 afterAll(h.close);
@@ -58,6 +59,7 @@ it("links a customer's own order only, and lists only their own complaints", asy
   const mark = randomUUID();
   const order = await db.order.create({
     data: {
+      addresses: SHIP_TO,
       number: `HE-${mark.slice(0, 9).toUpperCase()}`, reservationRef: mark, customerId: customer.id, paymentMethod: "ONLINE", email: customer.email, phone: "+919876543210",
       placeOfSupply: "27", taxIncluded: true, subtotalPaise: 100, taxPaise: 0, totalPaise: 100,
     },

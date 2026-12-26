@@ -7,7 +7,7 @@ import { api, load } from "@/lib/api/server";
 import { businessStatus, formatDateTime, words } from "@/lib/labels";
 import { requireSession } from "@/lib/session";
 import { setBusinessPriceList } from "../../pricing/actions";
-import { approve, assign, reject, requestInformation, suspend } from "../actions";
+import { approve, assign, close, reject, requestInformation, suspend } from "../actions";
 
 export const metadata: Metadata = { title: "Business account" };
 
@@ -62,6 +62,8 @@ export default async function OrganisationPage({ params }: PageProps<"/organisat
           <p className="text-muted">Check the GSTIN on the GST portal and compare it with the certificate. Business prices are visible as soon as you approve.</p>
           <ActionForm action={approve} submitLabel="Approve business">
             {hiddenId}
+            {/* The API refuses when the business has changed since this page was opened. */}
+            <input type="hidden" name="version" value={business.version} />
             <FormTextArea label="Message to the applicant" name="note" maxLength={1000} />
           </ActionForm>
         </Panel>
@@ -86,6 +88,15 @@ export default async function OrganisationPage({ params }: PageProps<"/organisat
         <Panel title="Suspend">
           <p className="text-muted">Business prices stop at once for everyone in this business.</p>
           <ActionForm action={suspend} submitLabel="Suspend business" variant="danger">
+            {hiddenId}
+            <FormTextArea label="Reason, shown to the business" name="note" required maxLength={1000} />
+          </ActionForm>
+        </Panel>
+      )}
+      {can("organisations:approve") && status === "SUSPENDED" && (
+        <Panel title="Close for good">
+          <p className="text-muted">This cannot be undone. The GSTIN becomes free for a new application, and the orders and invoices stay.</p>
+          <ActionForm action={close} submitLabel="Close business" variant="danger">
             {hiddenId}
             <FormTextArea label="Reason, shown to the business" name="note" required maxLength={1000} />
           </ActionForm>

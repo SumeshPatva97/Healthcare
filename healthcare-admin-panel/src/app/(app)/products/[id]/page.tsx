@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckboxGroup } from "@/components/ui/checkbox-group";
 import { DataTable } from "@/components/ui/data-table";
 import { ImagePicker } from "@/components/ui/image-picker";
-import { Details, NoAccess, PageTitle, Panel, textLink } from "@/components/ui/page-parts";
+import { Details, NoAccess, PageTitle, Panel, Reveal, textLink } from "@/components/ui/page-parts";
 import { RowsField } from "@/components/ui/rows-field";
 import { Tick } from "@/components/ui/tick";
 import { api, load } from "@/lib/api/server";
@@ -65,7 +65,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
       </div>
       {attributes?.data.filter(({ values }) => values.length).map((attribute) => (
         <FormSelect
-          key={attribute.id} label={attribute.name} name="attributeValueIds"
+          key={attribute.id} label={attribute.name} name={`attributeValueIds.${attribute.id}`}
           defaultValue={variant?.attributes.find((item) => attribute.values.some(({ id: value }) => value === item.valueId))?.valueId ?? ""}
           options={[{ value: "", label: "Not set" }, ...attribute.values.map((value) => ({ value: value.id, label: value.value }))]}
         />
@@ -102,7 +102,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             </>
           )}
           {status === "ARCHIVED" && can("products:update") && <ActionForm action={restoreProduct} submitLabel="Bring back as a draft" variant="secondary">{hidden}</ActionForm>}
-          {status !== "ARCHIVED" && can("products:delete") && <ActionForm action={archiveProduct} submitLabel="Archive product" variant="danger">{hidden}</ActionForm>}
+          {status !== "ARCHIVED" && can("products:delete") && <Reveal title="Archive this product"><ActionForm action={archiveProduct} submitLabel="Archive product" variant="danger">{hidden}</ActionForm></Reveal>}
         </div>
         {status === "PUBLISHED" && !mayEdit && <p className="text-muted">This product is on sale. Only someone who can approve products may change it.</p>}
       </Panel>
@@ -111,6 +111,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
         <Panel title="Details">
           <ActionForm action={saveProduct} submitLabel="Save details" keepValues>
             {hidden}
+            {/* The keys below start a list again when the saved one has changed, for example after an upload. Otherwise the old list would be saved over it. */}
             <FormField label="Product name" name="name" required maxLength={200} defaultValue={product.name} />
             <FormField label="Web address" name="slug" required maxLength={160} defaultValue={product.slug} hint="Small letters, numbers and hyphens" />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -121,12 +122,12 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             </div>
             <div>
               <p className="mb-1.5 font-semibold">Categories</p>
-              <CheckboxGroup legend="Categories" name="categoryIds" selected={product.categories.map(({ id: category }) => category)} options={categoryOptions(categories?.data ?? [])} />
+              <CheckboxGroup key={product.categories.map(({ id: category }) => category).join()} legend="Categories" name="categoryIds" selected={product.categories.map(({ id: category }) => category)} options={categoryOptions(categories?.data ?? [])} />
             </div>
             <FormField label="Short description" name="summary" maxLength={300} defaultValue={product.summary ?? ""} />
             <FormTextArea label="Description" name="description" rows={8} maxLength={20000} defaultValue={product.description ?? ""} hint="Do not promise to treat or cure any disease." />
             <FormField label="Other words people search for" name="searchKeywords" maxLength={500} defaultValue={product.searchKeywords ?? ""} />
-            <ImagePicker name="imageIds" legend="Images, in the order you choose them" multiple images={images} selected={product.images.map(({ id: image }) => image)} />
+            <ImagePicker key={product.images.map(({ id: image }) => image).join()} name="imageIds" legend="Images, in the order you choose them" multiple images={images} selected={product.images.map(({ id: image }) => image)} />
 
             <h3 className="pt-2 text-lg font-bold">Label information</h3>
             <FormTextArea label="How to use" {...text("usage")} maxLength={5000} />
@@ -147,9 +148,9 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
               <FormField label="Marketed by" {...text("marketerName")} maxLength={200} />
               <FormField label="Marketer address" {...text("marketerAddress")} maxLength={500} />
             </div>
-            <RowsField name="ingredients" legend="Ingredients" addLabel="Add an ingredient" max={120} rows={product.ingredients.map((row) => ({ name: row.name, quantity: row.quantity ?? "" }))} columns={[{ key: "name", label: "Ingredient", wide: true }, { key: "quantity", label: "Quantity" }]} />
+            <RowsField key={`ingredients ${JSON.stringify(product.ingredients)}`} name="ingredients" legend="Ingredients" addLabel="Add an ingredient" max={120} rows={product.ingredients.map((row) => ({ name: row.name, quantity: row.quantity ?? "" }))} columns={[{ key: "name", label: "Ingredient", wide: true }, { key: "quantity", label: "Quantity" }]} />
             <RowsField
-              name="nutrients" legend="Nutrition facts" addLabel="Add a nutrient" max={60} rows={product.nutrients.map((row) => ({ name: row.name, per100: row.per100 ?? "", perServing: row.perServing ?? "" }))}
+              key={`nutrients ${JSON.stringify(product.nutrients)}`} name="nutrients" legend="Nutrition facts" addLabel="Add a nutrient" max={60} rows={product.nutrients.map((row) => ({ name: row.name, per100: row.per100 ?? "", perServing: row.perServing ?? "" }))}
               columns={[{ key: "name", label: "Nutrient", wide: true }, { key: "per100", label: "Per 100 g or ml" }, { key: "perServing", label: "Per serving" }]}
             />
           </ActionForm>
@@ -198,7 +199,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             { header: "Document", cell: (row) => words(row.kind) },
             { header: "File", cell: (row) => <a href={`/products/${product.id}/documents/${row.id}`} className={textLink}>{row.fileName}</a> },
             { header: "Valid until", cell: (row) => (row.expiresOn ? formatDate(row.expiresOn) : <span className="text-muted">No end date</span>) },
-            ...(mayEdit ? [{ header: "Action", cell: (row: (typeof product.documents)[number]) => <ActionForm action={removeDocument} submitLabel="Remove" variant="danger" className="">{hidden}<input type="hidden" name="documentId" value={row.id} /></ActionForm> }] : []),
+            ...(mayEdit ? [{ header: "Action", cell: (row: (typeof product.documents)[number]) => <Reveal title="Remove"><ActionForm action={removeDocument} submitLabel={`Remove ${row.fileName}`} variant="danger" className="">{hidden}<input type="hidden" name="documentId" value={row.id} /></ActionForm></Reveal> }] : []),
           ]}
         />
         {mayEdit && (

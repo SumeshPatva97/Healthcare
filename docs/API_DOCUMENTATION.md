@@ -68,7 +68,7 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 | PUT | `/v1/admin/employees/{id}/role`, `/{id}/modules` | Superadmin, recent 2FA |
 | POST | `/v1/admin/employees/{id}/reset-two-factor` | Superadmin, recent 2FA |
 | GET, PUT | `/v1/admin/roles`, `/roles/{id}/permissions`, `/roles/{id}/two-factor-policy` | `roles`; changes need the Superadmin and recent 2FA |
-| GET, POST | `/v1/admin/organisations`, `/{id}/approve`, `/{id}/reject`, `/{id}/suspend`, `/{id}/request-information`, `/{id}/assign` | `organisations` |
+| GET, POST | `/v1/admin/organisations`, `/{id}/approve`, `/{id}/reject`, `/{id}/suspend`, `/{id}/close`, `/{id}/request-information`, `/{id}/assign` | `organisations` |
 | POST, GET | `/v1/admin/organisations/{id}/documents/{documentId}/link`, `/content` | `organisations`; the link lasts one minute |
 | GET, PATCH | `/v1/admin/privacy-requests` | `customers` delete |
 
@@ -165,7 +165,13 @@ A repeated `POST /v1/store/orders` with the same idempotency key returns the fir
 
 Reports: `sales`, `orders`, `stock`, `near-expiry`, `refunds` and `leads`. Downloads are CSV or Excel files of up to 20,000 rows, and each one is written to the audit log.
 
-## 8. Changing a contract
+## 9. Phase 8
+
+- `GET /v1/admin/organisations/{id}` has a `version`. `/approve` needs it and answers 409 when the application changed meanwhile.
+- `POST /v1/admin/organisations/{id}/close` closes a suspended business for good.
+- `PATCH /v1/admin/settings` answers `REAUTHENTICATION_REQUIRED` when the bank account changes and the last two-factor code is too old.
+
+## 10. Changing a contract
 
 1. Change the API schema and regenerate the OpenAPI file.
 2. Regenerate the typed client in both frontends.

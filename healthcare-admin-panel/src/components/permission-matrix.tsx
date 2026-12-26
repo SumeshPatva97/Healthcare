@@ -29,7 +29,7 @@ export function PermissionMatrix({ role, modules, action }: PermissionMatrixProp
     });
 
   const table = (
-    <div role="region" aria-label={`${role.name} permissions`} tabIndex={0} className="max-h-[70vh] overflow-auto rounded-xl border border-line">
+    <div role="region" aria-label={`${role.name} permissions`} tabIndex={0} className="relative max-h-[70vh] scroll-pt-12 overflow-auto rounded-xl border border-line">
       <table className="w-full border-collapse">
         <caption className="sr-only">{role.name} permissions</caption>
         <thead>

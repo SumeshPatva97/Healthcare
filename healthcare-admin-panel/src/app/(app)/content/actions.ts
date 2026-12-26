@@ -53,9 +53,18 @@ export const changeSlug = async (_state: FormState, form: FormData): Promise<For
 export const archivePage = async (_state: FormState, form: FormData): Promise<FormState> =>
   save(form, () => api.PUT("/v1/admin/pages/{id}/archived", { ...path(form), body: { archived: textFrom(form, "archived") === "yes" } }), "Saved.");
 export async function previewPage(_state: FormState, form: FormData): Promise<FormState> {
-  const { data } = await api.POST("/v1/admin/pages/{id}/preview-link", { ...path(form), body: number(form) });
-  if (data) redirect(data.url);
-  return { message: "The preview could not be opened. Please try again." };
+  let url = "";
+  const state = await submit(
+    form,
+    async () => {
+      const result = await api.POST("/v1/admin/pages/{id}/preview-link", { ...path(form), body: number(form) });
+      url = result.data?.url ?? "";
+      return result;
+    },
+    "Preview ready.",
+  );
+  if (url) redirect(url);
+  return state;
 }
 
 export async function saveMenu(_state: FormState, form: FormData): Promise<FormState> {
@@ -95,7 +104,7 @@ export async function removeItem(_state: FormState, form: FormData): Promise<For
 
 export async function uploadMedia(_state: FormState, form: FormData): Promise<FormState> {
   const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { message: "Choose a file.", fields: { file: "Choose a file." } };
+  if (!(file instanceof File) || file.size === 0) return { message: "Choose a file.", fields: { file: "Choose a file." }, values: typedValues(form) };
   if (file.size > 5 * 1024 * 1024) return { message: "The file is too big.", fields: { file: "Use a file of 5 MB or less." }, values: typedValues(form) };
   return save(form, () => api.POST("/v1/admin/media/uploads", { params: { query: { fileName: file.name.slice(-150), alt: textFrom(form, "alt") } }, ...rawFile(file) }), "Image added.");
 }

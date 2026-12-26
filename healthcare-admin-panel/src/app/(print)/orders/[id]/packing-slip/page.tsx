@@ -19,7 +19,7 @@ export default async function PackingSlipPage({ params }: PageProps<"/orders/[id
         <div><h2 className="text-sm">Deliver to</h2><Address {...order.shipping} /></div>
         <p>Order placed on {formatDate(order.createdAt)}{order.businessName && <><br />{order.businessName}</>}{order.buyerNote && <><br />Note from the buyer: {order.buyerNote}</>}</p>
       </div>
-      <div className="overflow-x-auto print:overflow-visible">
+      <div role="region" aria-label="Items to pack" tabIndex={0} className="overflow-x-auto print:overflow-visible">
         <table className="w-full border-collapse">
           <caption className="sr-only">Items to pack</caption>
           <thead><tr>{["Item", "SKU", "Units", "Batch and expiry", "Packed"].map((name) => <th key={name} scope="col" className={cell}>{name}</th>)}</tr></thead>

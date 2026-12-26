@@ -43,6 +43,16 @@ describe("the complaint page", () => {
     messages: [{ fromTeam: false, body: "Where is it?", createdAt: "2026-12-01T10:00:00.000Z" }, { fromTeam: true, body: "It has arrived.", createdAt: "2026-12-04T10:00:00.000Z" }],
   };
 
+  it("links the order only for a customer, because a guest has no account to open it in", () => {
+    const about = { ...complaint, order: { id: "o1", number: "HE-1" } };
+    const { unmount } = render(<ComplaintView complaint={about} accessKey="secret" justSent={false} />);
+    expect(screen.getByText(/HE-1/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "HE-1" })).toBeNull();
+    unmount();
+    render(<ComplaintView complaint={about} justSent={false} />);
+    expect(screen.getByRole("link", { name: "HE-1" })).toHaveAttribute("href", "/account/orders/o1");
+  });
+
   it("offers a reply that opens a settled complaint again, and sends a guest's key with it", async () => {
     render(<ComplaintView complaint={complaint} accessKey="secret" justSent={false} />);
     expect(screen.getByText(/we will open the complaint again/)).toBeInTheDocument();

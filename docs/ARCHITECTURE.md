@@ -57,7 +57,7 @@ Each app has its own dependencies, tests and deployment. No app imports another 
 
 An event such as "order paid" is saved to an outbox in the same transaction as the change itself. The worker then sends messages and updates other systems. A crash between the two steps cannot lose the event.
 
-The worker (`healthcare-api/src/worker.ts`) publishes scheduled pages, releases expired reservations, records near-expiry stock and compares stock totals with their movements. Each job is claimed in MySQL first, so several workers can run without doing a job twice (A-034). Since Phase 5 it also sends the outbox, sends approved refunds, asks the payment provider about payments whose confirmation never arrived, cancels unpaid orders after their stock hold ends, and closes quotes that have run out.
+The worker (`healthcare-api/src/worker.ts`) publishes scheduled pages, releases expired reservations, records near-expiry stock and compares stock totals with their movements. Each job is claimed in MySQL first, so several workers can run without doing a job twice (A-034). Since Phase 5 it also sends the outbox, sends approved refunds, asks the payment provider about payments whose confirmation never arrived, cancels unpaid orders after their stock hold ends, and closes quotes that have run out. Once a day it removes ended logins, used codes and old messages (A-073).
 
 If Redis is unavailable, checkout and stock remain correct because MySQL holds the true state. Pages may be slower and background work waits.
 
@@ -78,7 +78,7 @@ Every adapter has a test version for development. The payment test version shows
 
 ## 7. Storefront performance
 
-Public pages are rendered on the server and cached. Publishing content or changing a product refreshes the affected pages. Retail pages can be cached publicly. Wholesale prices, carts and account pages are never placed in a shared cache.
+Pages are rendered on the server for each request. Each API process keeps public catalogue and content answers in memory for 10 seconds, only for visitors who are not logged in, so a change is visible after at most 10 seconds (A-068). Wholesale prices, carts, checkout and account pages are never kept.
 
 ## 8. Environments
 

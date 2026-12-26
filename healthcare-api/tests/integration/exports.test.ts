@@ -12,7 +12,7 @@ import { EXPORTS } from "../../src/modules/reports/exports.js";
 import { reserveStock } from "../../src/modules/stock/stock.js";
 import { extraPermissions } from "./support/extra-permissions.js";
 import { createHarness } from "./support/harness.js";
-import { deliveredOrder, setCompany } from "./support/orders.js";
+import { SHIP_TO, deliveredOrder, setCompany } from "./support/orders.js";
 
 vi.mock("../../src/modules/access/staff-principal.js", async (original) => (await import("./support/extra-permissions.js")).withExtras(original));
 
@@ -108,7 +108,7 @@ describe("who gets a file", () => {
     await createRecords(stranger.id, theirs);
     // An order of the same customer with the other team must not be counted.
     await db.order.updateMany({ where: { email: owner.email }, data: { customerId: owner.id } });
-    await db.order.create({ data: { number: `HE-${randomUUID().slice(0, 13)}`, reservationRef: randomUUID(), customerId: owner.id, assignedStaffId: stranger.id, paymentMethod: "COD", email: owner.email, phone: "+919812345678", placeOfSupply: "27", taxIncluded: true, subtotalPaise: 1, taxPaise: 0, totalPaise: 1 } });
+    await db.order.create({ data: { addresses: SHIP_TO, number: `HE-${randomUUID().slice(0, 13)}`, reservationRef: randomUUID(), customerId: owner.id, assignedStaffId: stranger.id, paymentMethod: "COD", email: owner.email, phone: "+919812345678", placeOfSupply: "27", taxIncluded: true, subtotalPaise: 1, taxPaise: 0, totalPaise: 1 } });
 
     for (const list of DATED) {
       const mine = JSON.stringify(await read(manager.client, `exports/${list}?${PERIOD}`));
@@ -240,6 +240,7 @@ describe("the download", () => {
     expect(second!.changes).not.toHaveProperty("from");
   });
 
+  // Saves 20,001 leads, which takes a while when other tests run too.
   it("is refused for impossible periods and for more rows than one file may have", async () => {
     const staff = await h.createStaff({ role: "admin" });
     const message = async (query: string) => {
@@ -257,7 +258,7 @@ describe("the download", () => {
       await db.lead.deleteMany({ where: { name } });
     }
     expect(await entries(staff)).toEqual([]);
-  });
+  }, 60_000);
 
   it("of invoices is the same as CSV and as Excel, and equals the invoice", async () => {
     await setCompany(h);

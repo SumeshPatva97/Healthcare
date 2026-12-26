@@ -153,7 +153,8 @@ export function paymentAdminRoutes({ db, keys }: Services): RouteDefinition[] {
       handler: ({ body, ...caller }) =>
         busyTransaction(db, async (tx) => {
           const order = await lockOrder(tx, { publicId: caller.params.id, ...assignedScope(caller.staff) });
-          if (!order.dispatchedAt) throw new AppError("CONFLICT", "This order has not been sent yet. Cancel it instead, and everything paid is refunded.");
+          // The refund of a cancelled order can have been refused, and is then started again here.
+          if (!order.dispatchedAt && order.status !== "CANCELLED") throw new AppError("CONFLICT", "This order has not been sent yet. Cancel it instead, and everything paid is refunded.");
           const items = body.items.map(({ itemId, quantity }) => ({ orderItemId: found(order.items.find(({ publicId: id }) => id === itemId), "product in this order").id, quantity }));
           if (new Set(items.map(({ orderItemId }) => orderItemId)).size !== items.length) throw new AppError("VALIDATION_FAILED", "Each product can be chosen only once.");
           const refund = await createRefund(tx, {

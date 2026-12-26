@@ -33,6 +33,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <SiteFooter menu={footer} />
         {popup && <SitePopup popup={popup} />}
+        {/* For the message of a form that is no longer on the page. */}
+        <p id="page-status" role="status" className="sr-only" />
       </body>
     </html>
   );

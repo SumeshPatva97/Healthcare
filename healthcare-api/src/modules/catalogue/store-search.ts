@@ -1,7 +1,7 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { indiaDate, toDay } from "../../lib/dates.js";
 import type { Transaction } from "../../lib/services.js";
-import type { Buyer } from "../pricing/prices.js";
+import { taxRateOn, type Buyer } from "../pricing/prices.js";
 
 /** Words MySQL leaves out of its search index. Asking for one of them would find nothing. */
 const IGNORED = new Set("a about an are as at be by com de en for from how i in is it la of on or that the this to was what when where who will with und www".split(" "));
@@ -95,12 +95,8 @@ function idsByPrice(tx: Transaction, search: ProductSearch, descending: boolean,
   const now = new Date();
   const today = toDay(indiaDate(now));
   const onList = (list: bigint) => sql`MIN(CASE WHEN i.price_list_id = ${list} THEN i.price_paise END)`;
-  const taxRate = sql`(
-    SELECT r.rate_basis_points FROM tax_rates r
-    WHERE r.tax_class_id = p.tax_class_id AND r.starts_on <= ${today} AND (r.ends_on IS NULL OR r.ends_on >= ${today})
-    ORDER BY r.starts_on DESC LIMIT 1)`;
   const price = lists.business
-    ? sql`COALESCE(${onList(lists.own)}, ${onList(lists.wholesale)}, ROUND(${onList(lists.retail)} * 10000 / (10000 + COALESCE(${taxRate}, 0))))`
+    ? sql`COALESCE(${onList(lists.own)}, ${onList(lists.wholesale)}, ROUND(${onList(lists.retail)} * 10000 / (10000 + COALESCE(${taxRateOn(today)}, 0))))`
     : onList(lists.retail);
   return tx.$queryRaw<IdRow[]>`
     WITH RECURSIVE above (category_id, ancestor_id) AS (

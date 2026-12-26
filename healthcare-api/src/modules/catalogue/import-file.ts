@@ -1,10 +1,12 @@
 import { parse as parseCsv } from "csv-parse/sync";
-import { unzipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import readXlsxFile from "read-excel-file/node";
 import { fieldError } from "../customers/helpers.js";
 
 export const MAX_ROWS = 500;
 const MAX_UNPACKED = 30 * 1024 * 1024;
+const MAX_SHEET_ROWS = 10_000;
+const MAX_CELLS_IN_ROW = 700;
 
 export const COLUMNS = {
   product: "Product name",
@@ -48,23 +50,35 @@ const REQUIRED: Column[] = ["product", "brand", "classification", "variant", "sk
 const key = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const isZip = (data: Buffer) => data.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 
-/** An Excel file is a zip. Its unpacked size is checked first, so a small file cannot fill the memory. */
-function assertReasonableZip(data: Buffer) {
+/** An Excel file is a zip. It is unpacked here, because the reader does not stop at the size that the file claims. */
+function unpack(data: Buffer): Buffer {
   let total = 0;
-  unzipSync(data, {
-    filter: ({ originalSize }) => {
+  const files = unzipSync(data, {
+    filter: ({ name, originalSize }) => {
       total += originalSize;
-      return false;
+      if (total > MAX_UNPACKED) throw fieldError("file", "This Excel file is too large. Split it into smaller files.");
+      return /\.(xml|rels)$/i.test(name);
     },
   });
-  if (total > MAX_UNPACKED) throw fieldError("file", "This Excel file is too large. Split it into smaller files.");
+  for (const content of Object.values(files)) assertReasonableSheet(strFromU8(content));
+  return Buffer.from(zipSync(files, { level: 0 }));
+}
+
+/** The reader fills every place up to the furthest cell, so one stray cell could use all the memory. */
+function assertReasonableSheet(xml: string) {
+  if (!xml.includes("sheetData")) return;
+  const rows = xml.split(/<(?:[^\s<>/]+:)?row\b/);
+  const far = [...xml.matchAll(/\sr\s*=\s*["']([^"']*)/g)].some(([, place]) => !/^[A-Z]{0,2}\d{1,4}$/.test(place!));
+  const wide = rows.some((row) => (row.match(/<(?:[^\s<>/]+:)?c\b/g)?.length ?? 0) > MAX_CELLS_IN_ROW);
+  if (far || wide || rows.length > MAX_SHEET_ROWS) {
+    throw fieldError("file", "This Excel file has cells far outside the table. Copy only the table into a new file and try again.");
+  }
 }
 
 async function readCells(data: Buffer): Promise<unknown[][]> {
   try {
     if (isZip(data)) {
-      assertReasonableZip(data);
-      return (await readXlsxFile(data))[0]?.data ?? [];
+      return (await readXlsxFile(unpack(data)))[0]?.data ?? [];
     }
     const text = new TextDecoder("utf-8", { fatal: true }).decode(data);
     return parseCsv(text, { bom: true, relax_column_count: true, skip_empty_lines: false, max_record_size: 100_000 }) as string[][];

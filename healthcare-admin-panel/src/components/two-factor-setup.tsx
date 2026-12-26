@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { confirmTwoFactor, startTwoFactor, type SetupState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -9,6 +9,10 @@ import { Field } from "@/components/ui/field";
 export function TwoFactorSetup({ alreadyOn }: { alreadyOn: boolean }) {
   const [setup, start, starting] = useActionState<SetupState>(startTwoFactor, {});
   const [result, confirm, confirming] = useActionState<SetupState, FormData>(confirmTwoFactor, {});
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (result.fields) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [result]);
 
   if (result.recoveryCodes) {
     return (
@@ -41,7 +45,7 @@ export function TwoFactorSetup({ alreadyOn }: { alreadyOn: boolean }) {
     );
   }
   return (
-    <form action={confirm} className="space-y-5">
+    <form ref={form} action={confirm} className="space-y-5">
       <p>Scan this code with your authenticator app, then enter the 6-digit code it shows.</p>
       <svg viewBox={`0 0 ${setup.qr.size} ${setup.qr.size}`} role="img" aria-label="QR code for your authenticator app" className="size-56 rounded-xl" shapeRendering="crispEdges">
         <rect width="100%" height="100%" fill="#ffffff" />

@@ -2,6 +2,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { addDays, indiaDate, toDay } from "../../lib/dates.js";
 import type { Services } from "../../lib/services.js";
 import { publishScheduledPages } from "../cms/pages.js";
+import { cleanLogins } from "../identity/clean-up.js";
 import { sendFollowUpReminders } from "../leads/leads.js";
 import { cleanOutbox, sendOutbox } from "../notifications/outbox.js";
 import { cleanCheckout, closeUnpaidOrders, findMissedPayments, sendRefunds } from "../orders/jobs.js";
@@ -33,7 +34,7 @@ export const JOBS: Job[] = [
   {
     name: "clean-up",
     everySeconds: 24 * 60 * MINUTE,
-    run: async (services) => ({ ...(await cleanCheckout(services)), messages: await cleanOutbox(services.db), photos: await removeUnusedPhotos(services) }),
+    run: async (services) => ({ ...(await cleanCheckout(services)), messages: await cleanOutbox(services.db), photos: await removeUnusedPhotos(services), logins: await cleanLogins(services.db) }),
   },
   {
     name: "stock-check",

@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { issueEmailChange } from "../../src/modules/customers/helpers.js";
 import { issueLink } from "../../src/modules/identity/tokens.js";
 import { createHarness, linkToken, PASSWORD } from "./support/harness.js";
+import { SHIP_TO } from "./support/orders.js";
 
 const h = createHarness();
 afterAll(h.close);
@@ -17,6 +18,7 @@ function createOrder(customer: Person, { assignedStaffId = null, paid, refunded 
   const mark = randomUUID();
   return db.order.create({
     data: {
+      addresses: SHIP_TO,
       number: `HE-${mark.slice(0, 13).toUpperCase()}`, reservationRef: mark, customerId: customer.id, assignedStaffId, paymentMethod: "ONLINE", email: customer.email, phone: "+919876543210",
       placeOfSupply: "27", taxIncluded: true, subtotalPaise: paid ?? 500, taxPaise: 0, totalPaise: paid ?? 500,
       payment: { create: { method: "ONLINE", amountPaise: paid ?? 500, refundedPaise: refunded, ...(paid && { status: "PAID", paidAt: new Date() }) } },

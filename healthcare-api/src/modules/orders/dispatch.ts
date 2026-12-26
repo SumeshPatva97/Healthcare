@@ -123,8 +123,10 @@ export async function takeBack(tx: Transaction, order: FullOrder, staffId: bigin
   }
   await tx.shipment.updateMany({ where: { orderId: order.id }, data: { status: "RETURNED" } });
   const reason = "The order could not be delivered";
-  if (order.payment?.status === "PAID") await createRefund(tx, { order, reason, requestedBy: { id: staffId } });
-  else await issueCreditNote(tx, { order, invoice: order.invoice!, reason, lines: refundLines(order, {}), refundId: null });
+  if (order.payment?.status === "PAID") {
+    // Everything may have been refunded while the parcel was on its way, with its credit notes.
+    if (order.payment.refundedPaise < order.payment.amountPaise) await createRefund(tx, { order, reason, requestedBy: { id: staffId } });
+  } else await issueCreditNote(tx, { order, invoice: order.invoice!, reason, lines: refundLines(order, {}), refundId: null });
 }
 
 /** Saves a tracking message. A repeated one changes nothing, and an older one never replaces a newer state. */
@@ -140,7 +142,8 @@ export async function receiveCourierMessage({ db, logger }: Pick<Services, "db" 
     if (!saved.count || order.status !== "DISPATCHED") return;
     const newest = await tx.shipmentEvent.findFirstOrThrow({ where: { shipmentId: known.id }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }] });
     await tx.shipment.update({ where: { id: known.id }, data: { status: newest.status } });
-    if (message.status === "DELIVERED") await deliverOrder(tx, order, "SYSTEM", message.occurredAt);
+    // A parcel that came back was not delivered, whatever an older message says.
+    if (message.status === "DELIVERED" && newest.status !== "RETURNED") await deliverOrder(tx, order, "SYSTEM", message.occurredAt);
     if (message.status === "RETURNED") await needAttention(tx, order, "The courier brought the parcel back. Check the goods and mark the order as undelivered.");
   });
 }

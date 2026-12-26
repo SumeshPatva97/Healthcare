@@ -11,7 +11,7 @@ const key = z.string().regex(/^[0-9a-f]{64}$/, "Must be 64 hexadecimal character
 
 const schema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    NODE_ENV: z.enum(["development", "test", "production"]),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
     STOREFRONT_ORIGIN: origin,
@@ -32,6 +32,9 @@ const schema = z
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== "production") return;
+    for (const name of ["STOREFRONT_ORIGIN", "ADMIN_ORIGIN"] as const) {
+      if (!env[name].startsWith("https:")) context.addIssue({ code: "custom", path: [name], message: "Must start with https: in production" });
+    }
     for (const name of ["MESSAGE_ADAPTER", "DOCUMENT_ADAPTER", "MEDIA_ADAPTER", "COURIER_ADAPTER", "PAYMENT_ADAPTER"] as const) {
       if (env[name] === "local") context.addIssue({ code: "custom", path: [name], message: "The local test adapter cannot run in production" });
     }

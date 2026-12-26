@@ -9,13 +9,14 @@ const row = "inline-flex min-h-11 items-center rounded-full px-3 font-semibold h
 /** Shown until a menu has been written in the admin panel. */
 const FIRST_MENU: Menu = [{ label: "All products", href: "/products", children: [] }];
 
+/** The second level is not muted: on glass, muted text is too faint while a white picture passes below it. */
 function Items({ menu, className }: { menu: Menu; className: string }) {
   return (
     <ul className={className}>
       {menu.map((item, index) => (
         <li key={index} className="flex flex-wrap">
           <Link href={item.href} className={row}>{item.label}</Link>
-          {item.children.map((child, at) => <Link key={at} href={child.href} className={`${row} font-normal text-muted`}>{child.label}</Link>)}
+          {item.children.map((child, at) => <Link key={at} href={child.href} className={`${row} font-normal`}>{child.label}</Link>)}
         </li>
       ))}
     </ul>

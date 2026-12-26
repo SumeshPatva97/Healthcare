@@ -18,7 +18,7 @@ function Select({ label, name, value, options }: { label: string; name: string; 
   return (
     <label className="block w-full sm:w-56">
       <span className="mb-1.5 block font-semibold">{label}</span>
-      <select name={name} defaultValue={value ?? ""} className={box}>
+      <select key={value} name={name} defaultValue={value ?? ""} className={box}>
         <option value="">All</option>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>

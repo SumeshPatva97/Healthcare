@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sendOutbox } from "../../src/modules/notifications/outbox.js";
 import { closeOrder } from "../../src/modules/orders/jobs.js";
 import { receiveMessage } from "../../src/modules/payments/messages.js";
 import { sendRefund } from "../../src/modules/payments/refunds.js";
+import { releaseStock } from "../../src/modules/stock/stock.js";
 import { createHarness } from "./support/harness.js";
 import { addToCart, checkoutForm, paidOrder, pay, placeOrder, PUNE, send, setCompany } from "./support/orders.js";
 
@@ -128,6 +130,25 @@ describe("placing an order", () => {
     expect((await db.coupon.findUniqueOrThrow({ where: { code } })).usedCount).toBe(0);
   });
 
+  it("sends nothing a stranger typed to the email address of a guest", async () => {
+    const reason = "You won a prize, see evil.example";
+    const mails = async (id: string) => {
+      const { email } = await load(id);
+      await sendOutbox(services, { recipient: email });
+      return shop.emails.filter(({ to }) => to === email);
+    };
+    const guest = shop.client("customer");
+    const { body: open } = await placeOrder(guest, [[await product(), 1]]);
+    await guest.post(`/v1/store/orders/${open.id}/cancel?key=${open.key}`, { reason });
+    expect(await mails(open.id)).toEqual([]);
+
+    const paid = await paidOrder(shop, [[await product(), 1]]);
+    await paid.client.post(`/v1/store/orders/${paid.id}/cancel?key=${paid.key}`, { reason });
+    const sent = await mails(paid.id);
+    expect(sent.map(({ subject }) => subject)).toContain(`Your order ${paid.number} is cancelled`);
+    expect(JSON.stringify(sent)).not.toContain("evil.example");
+  });
+
   it("refuses places the courier does not reach", async () => {
     const answer = await placeOrder(shop.client("customer"), [[await product(), 1]], { shipping: { ...PUNE, pincode: "900001" } });
     expect(answer.body.error.fields).toEqual([{ path: "shipping.pincode", message: "We cannot deliver to this PIN code yet." }]);
@@ -233,6 +254,66 @@ describe("online payment", () => {
     expect((await item.level()).reserved).toBe(2);
   });
 
+  it("does not confirm an order on stock that is given back at the same moment", async () => {
+    const item = await product();
+    const guest = shop.client("customer");
+    const { body: order } = await placeOrder(guest, [[item, 2]]);
+    await timeUp(order.id);
+    let paid: Promise<unknown> | undefined;
+    await db.$transaction(async (tx) => {
+      await releaseStock(tx, order.id, "EXPIRED");
+      paid = pay(guest, order);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
+    await paid;
+    expect((await load(order.id)).status).toBe("CONFIRMED");
+    expect((await item.level()).reserved).toBe(2);
+  });
+
+  it("takes the coupon back for a late payment, and never beyond its limit", async () => {
+    const item = await product();
+    const code = `L${randomUUID().slice(0, 8).toUpperCase()}`;
+    await db.coupon.create({ data: { code, kind: "AMOUNT", value: 10_00, audience: "ALL", usageLimit: 1, startsAt: new Date(Date.now() - 1000) } });
+    const used = async () => (await db.coupon.findUniqueOrThrow({ where: { code } })).usedCount;
+    const orderWithCoupon = async () => {
+      const guest = shop.client("customer");
+      await addToCart(guest, item, 1);
+      await guest.put("/v1/store/cart/coupon", { code });
+      const { body: order } = await guest.post("/v1/store/orders", await checkoutForm(guest));
+      expect(order.couponPaise).toBe(10_00);
+      await closeOrder(services, await timeUp(order.id));
+      return { guest, order };
+    };
+    const [first, next] = [await orderWithCoupon(), await orderWithCoupon()];
+    expect(await used()).toBe(0);
+    await pay(first.guest, first.order);
+    expect((await load(first.order.id)).status).toBe("CONFIRMED");
+    expect(await used()).toBe(1);
+    await pay(next.guest, next.order);
+    expect(await load(next.order.id)).toMatchObject({ status: "CANCELLED", payment: { status: "PAID", refundedPaise: next.order.totalPaise } });
+    expect(await used()).toBe(1);
+  });
+
+  it("does not lose the news that a refund failed when it comes before the refund is saved", async () => {
+    const { id, client, key } = await paidOrder(shop, [[await product(), 1]]);
+    await client.post(`/v1/store/orders/${id}/cancel?key=${key}`, { reason: "" });
+    const [refund] = (await load(id)).refunds;
+    const tell = (providerRefundId: string) => receiveMessage(services, { eventId: `evt_${refund!.publicId}`, type: "REFUND_FAILED", providerOrderId: null, providerPaymentId: null, providerRefundId, amountPaise: refund!.amountPaise });
+    const real = services.payments.refund;
+    let early: unknown;
+    services.payments.refund = async (input) => {
+      const result = await real(input);
+      early = await tell(result.id).catch((error: unknown) => error);
+      return result;
+    };
+    await sendRefund(services, refund!.id);
+    services.payments.refund = real;
+    // An error makes the provider send the message again.
+    expect(early).toMatchObject({ code: "CONFLICT" });
+    await tell((await load(id)).refunds[0]!.providerRefundId!);
+    expect((await load(id)).refunds).toMatchObject([{ status: "APPROVED", method: "MANUAL" }]);
+  });
+
   it("refunds a late payment when the products are gone", async () => {
     const item = await product({ quantity: 2 });
     const [late, quick] = [shop.client("customer"), shop.client("customer")];
@@ -325,6 +406,22 @@ describe("business orders", () => {
     const { client } = await business();
     expect((await placeOrder(client, [[item, 1]], { paymentMethod: "COD" })).status).toBe(409);
     expect((await placeOrder(shop.client("customer"), [[item, 1]], { paymentMethod: "BANK_TRANSFER" })).status).toBe(409);
+  });
+
+  it("are closed to someone who has left the business, but not to one whose business is suspended", async () => {
+    const { organisation, client: owner } = await business();
+    const member = await shop.createCustomer();
+    const membership = await db.organisationMember.create({ data: { organisationId: organisation.id, customerId: member.id, role: "BUYER", status: "ACTIVE" } });
+    const { body: order } = await placeOrder(member.client, [[await product(), 1]], { paymentMethod: "BANK_TRANSFER" });
+    const path = `/v1/store/orders/${order.id}`;
+    const seen = async () => [(await member.client.get(path)).status, (await member.client.get("/v1/store/orders")).body.meta.total];
+    await db.organisation.update({ where: { id: organisation.id }, data: { status: "SUSPENDED" } });
+    expect(await seen()).toEqual([200, 1]);
+    await db.organisation.update({ where: { id: organisation.id }, data: { status: "APPROVED" } });
+    await db.organisationMember.delete({ where: { id: membership.id } });
+    expect(await seen()).toEqual([404, 0]);
+    expect((await member.client.post(`${path}/cancel`, { reason: "" })).status).toBe(404);
+    expect((await owner.get(path)).status).toBe(200);
   });
 
   it("need a quote above the limit", async () => {

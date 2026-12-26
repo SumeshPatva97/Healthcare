@@ -27,7 +27,8 @@ export function TaxDocument({ document }: { document: Document }) {
   return (
     <div className="space-y-4">
       <PrintButton />
-      <article className="space-y-6 bg-white p-5 text-sm text-black sm:p-8 print:p-0">
+      {/* The focus colour of the light theme, because the paper is white in both. */}
+      <article className="space-y-6 bg-white p-5 text-sm text-black [--focus:#0369a1] sm:p-8 print:p-0">
         <div className="flex flex-wrap justify-between gap-6">
           <div className="max-w-sm">
             <p className="text-lg font-bold">{seller.legalName}</p>
@@ -42,7 +43,7 @@ export function TaxDocument({ document }: { document: Document }) {
             <dl>{facts.map(([name, value]) => <div key={name} className="flex gap-2"><dt className="shrink-0">{name}:</dt><dd className="font-semibold break-words">{value}</dd></div>)}</dl>
           </div>
         </div>
-        <div className="grid gap-6 sm:grid-cols-2 print:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 print:grid-cols-2">
           <div>
             <h2 className="font-bold">Billed to</h2>
             {buyer.name !== buyer.billing.name && <p className="font-semibold">{buyer.name}</p>}
@@ -51,7 +52,7 @@ export function TaxDocument({ document }: { document: Document }) {
           </div>
           <div><h2 className="font-bold">Delivered to</h2><PostalAddress address={buyer.shipping} /></div>
         </div>
-        <div className="overflow-x-auto print:overflow-visible">
+        <div role="region" aria-label="Products and tax" tabIndex={0} className="overflow-x-auto print:overflow-visible">
           <table className="w-full border-collapse text-left">
             <caption className="sr-only">Products and tax</caption>
             <thead>

@@ -33,14 +33,14 @@ export default async function ComplaintsPage({ searchParams }: PageProps<"/compl
         </label>
         <label className="block">
           <span className="mb-1.5 block font-semibold">Status</span>
-          <select name="status" defaultValue={status ?? ""} className={box}>
+          <select key={status} name="status" defaultValue={status ?? ""} className={box}>
             <option value="">All</option>
             {STATUSES.map((value) => <option key={value} value={value}>{complaintStatus[value].label}</option>)}
           </select>
         </label>
         <label className="block">
           <span className="mb-1.5 block font-semibold">Assigned to</span>
-          <select name="assigned" defaultValue={assigned ?? ""} className={box}>
+          <select key={assigned} name="assigned" defaultValue={assigned ?? ""} className={box}>
             <option value="">Anyone</option>
             <option value="me">Me</option>
             <option value="none">Nobody</option>

@@ -54,3 +54,6 @@ export async function deliveredOrder(shop: Harness, staff: Client, items: [Item,
   await deliver(staff, order.id);
   return order;
 }
+
+/** For orders written straight to the database. Every order has an address, and the order lists of other tests read it. */
+export const SHIP_TO = { create: { kind: "SHIPPING" as const, name: "Asha Rao", line1: "12 MG Road", city: "Pune", stateCode: "27", pincode: "411001", phone: "+919876543210" } };

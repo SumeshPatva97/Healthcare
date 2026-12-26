@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 import express, { Router, type Request, type Response } from "express";
 import type { ZodObject, ZodType } from "zod";
+import type { AnswerMemory } from "../lib/answer-memory.js";
 import type { CourierMessage } from "../lib/courier.js";
 import { AppError } from "../lib/errors.js";
 import type { PaymentMessage } from "../lib/payments.js";
@@ -56,6 +57,8 @@ type RouteBase = {
   path: `/v1/${Area}/${string}`;
   summary: string;
   rateLimit?: RateLimit;
+  /** People who are not logged in may get an answer that is some seconds old. The answer must depend only on the path and query. */
+  remember?: true;
   /** Accepts a file as the raw request body, up to this size. */
   rawBodyLimit?: string;
   /** `schema` also filters the response, so a field that is not declared never leaves the API. */
@@ -114,7 +117,7 @@ const PUBLIC_ADMIN_ROUTES = new Set([
   "/v1/admin/auth/reset-password",
 ]);
 
-export function assertSafeAccess({ method, path, access }: Pick<RouteDefinition, "method" | "path" | "access">): void {
+export function assertSafeAccess({ method, path, access, remember }: Pick<RouteDefinition, "method" | "path" | "access" | "remember">): void {
   const name = `${method.toUpperCase()} ${path}`;
   const ownAccount = access.kind === "staff-self" && path.startsWith("/v1/admin/auth/");
   if (path.startsWith("/v1/admin/") && access.kind !== "staff" && !ownAccount && !PUBLIC_ADMIN_ROUTES.has(path)) {
@@ -122,6 +125,7 @@ export function assertSafeAccess({ method, path, access }: Pick<RouteDefinition,
   }
   // The answer can hold business prices, so it may only be read.
   if (access.kind === "visitor" && method !== "get") throw new Error(`${name} must be a GET to be open to visitors`);
+  if (remember && (method !== "get" || (access.kind !== "public" && access.kind !== "visitor"))) throw new Error(`${name} may not be remembered`);
   if (!path.startsWith("/v1/admin/") && (access.kind === "staff" || access.kind === "staff-self")) {
     throw new Error(`${name} uses staff access outside /v1/admin/`);
   }
@@ -152,7 +156,7 @@ const closedGuard: Guard = {
   },
 };
 
-export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuard): Router {
+export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuard, memory?: AnswerMemory): Router {
   const router = Router();
   const seen = new Set<string>();
   const json = express.json({ limit: "100kb" });
@@ -185,7 +189,9 @@ export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuar
           query: route.query?.parse(req.query),
           body: access.kind === "signature" ? undefined : route.body?.parse(req.body ?? {}),
         };
-        const result = await route.handler(context as never);
+        const work = async () => route.handler(context as never);
+        const shared = route.remember && !context.customer && memory;
+        const result = await (shared ? shared(JSON.stringify([route.path, context.params, context.query]), work) : work());
         const { status, body } = result instanceof Reply ? result : { status: defaultStatus, body: result };
         if (body instanceof Buffer) return void res.status(status).end(body);
         const schema = route.responses[status]?.schema;
@@ -231,6 +237,6 @@ export function buildOpenApiDocument(routes: RouteDefinition[]) {
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Healtheasy API", version: "0.7.0" },
+    info: { title: "Healtheasy API", version: "0.8.0" },
   });
 }

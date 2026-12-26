@@ -81,11 +81,16 @@ const showPrice = ({ breaks, ...price }: VariantPrice) => {
 const showAvailability = (units: number, low: number) => (units <= 0 ? ("OUT_OF_STOCK" as const) : units <= low ? ("LOW_STOCK" as const) : ("IN_STOCK" as const));
 
 const liveVariants = { where: { archivedAt: null }, orderBy: [{ position: "asc" }, { id: "asc" }] } satisfies Prisma.Product$variantsArgs;
-const cardInclude = { regulatoryClass: true, media: { include: { asset: true }, orderBy: { position: "asc" }, take: 1 }, variants: liveVariants } satisfies Prisma.ProductInclude;
+const cardFields = {
+  id: true, publicId: true, name: true, slug: true, brandName: true, summary: true,
+  regulatoryClass: { select: { herbal: true } },
+  media: { select: { asset: true }, orderBy: { position: "asc" }, take: 1 },
+  variants: { ...liveVariants, select: { id: true, publicId: true, netQuantity: true, lowStockLevel: true } },
+} satisfies Prisma.ProductSelect;
 
 /** Products as cards, in the order of the IDs, with prices for this buyer. */
 export async function loadCards(tx: Transaction, buyer: Buyer, ids: bigint[]) {
-  const products = await tx.product.findMany({ where: { id: { in: ids }, status: "PUBLISHED" }, include: cardInclude });
+  const products = await tx.product.findMany({ where: { id: { in: ids }, status: "PUBLISHED" }, select: cardFields });
   const variantIds = products.flatMap(({ variants }) => variants.map(({ id }) => id));
   const [prices, units, ratings] = await Promise.all([loadPrices(tx, buyer, variantIds), sellableUnits(tx, variantIds), loadRatings(tx, ids)]);
   const byId = new Map(products.map((row) => [row.id, row]));
@@ -138,6 +143,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       path: "/v1/store/categories",
       summary: "Categories shown in the store",
       access: { kind: "public" },
+      remember: true,
       responses: { 200: { description: "In the order they are shown", schema: z.object({ data: z.array(categoryView) }) } },
       async handler() {
         const rows = await db.category.findMany({ where: { archivedAt: null }, include: { parent: { select: { publicId: true } } }, orderBy: [{ position: "asc" }, { name: "asc" }] });
@@ -149,6 +155,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       path: "/v1/store/products",
       summary: "Products on sale, with prices for the person asking",
       access,
+      remember: true,
       query: z.object({
         ...pageQuery,
         ...filterQuery,
@@ -170,6 +177,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       path: "/v1/store/product-filters",
       summary: "Filter choices among the matching products, with counts",
       access,
+      remember: true,
       query: z.object({ q: pageQuery.q, ...filterQuery }),
       responses: { 200: { description: "Each count keeps the other filters", schema: filtersView } },
       handler: async ({ customer, query }) => countChoices(db, await searchOf(buyerOf(customer), query)),
@@ -179,6 +187,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       path: "/v1/store/products/{slug}",
       summary: "One product on sale, with prices for the person asking",
       access,
+      remember: true,
       params: z.object({ slug }),
       responses: { 200: { description: "The product", schema: productView } },
       async handler({ customer, params }) {
@@ -217,6 +226,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       path: "/v1/store/sitemap",
       summary: "Every public address, for search engines",
       access: { kind: "public" },
+      remember: true,
       responses: { 200: { description: "Addresses on the website and when each last changed", schema: z.object({ data: z.array(z.object({ path: z.string(), changedAt: dateTime })) }) } },
       async handler() {
         const [products, categories, pages] = await Promise.all([

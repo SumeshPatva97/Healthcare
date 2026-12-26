@@ -1,11 +1,13 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ActionForm, FormCheckbox, FormField, FormSelect } from "@/components/ui/action-form";
+import { ActionForm, FormCheckbox, FormField, FormSelect, sendSafely } from "@/components/ui/action-form";
 import { submit, typedValues, type FormAction } from "@/lib/api/form";
 import { parseSetCookie } from "@/lib/api/set-cookie";
 import { deviceName } from "@/lib/device";
 import { contentSecurityPolicy } from "@/proxy";
+import nextConfig from "../next.config";
 
 function formOf(values: Record<string, string>) {
   const form = new FormData();
@@ -50,11 +52,50 @@ describe("ActionForm", () => {
     render(<ActionForm action={action} submitLabel="Save" />);
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     const button = await screen.findByRole("button", { name: "Please wait" });
-    expect(button).toBeDisabled();
+    // A button that is switched off would drop the keyboard focus.
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
     await userEvent.click(button);
     expect(action).toHaveBeenCalledTimes(1);
     finish();
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the page and what was typed when the connection is lost", async () => {
+    render(<ActionForm action={() => Promise.reject(new TypeError("Failed to fetch"))} submitLabel="Save"><FormField label="City" name="city" /></ActionForm>);
+    await userEvent.type(screen.getByLabelText(/City/), "Pune");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Check your connection/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/City/)).toHaveValue("Pune");
+  });
+
+  it("does not send a file that the website would refuse", async () => {
+    // Called directly, because jsdom does not put a chosen file into the data of a form.
+    const action = vi.fn<FormAction>(async () => ({ ok: true }));
+    const form = formOf({ kind: "OTHER" });
+    form.set("file", new File([new Uint8Array(5 * 1024 * 1024 + 1)], "scan.pdf"));
+    expect(await sendSafely(action, {}, form)).toMatchObject({ fields: { file: "Use a file of 5 MB or less." }, values: { kind: "OTHER" } });
+    expect(action).not.toHaveBeenCalled();
+    form.set("file", new File([new Uint8Array(5 * 1024 * 1024)], "scan.pdf"));
+    expect(await sendSafely(action, {}, form)).toEqual({ ok: true });
+  });
+
+  it("announces the result and keeps the keyboard nearby when the form goes away with what it removed", async () => {
+    function List() {
+      const [rows, setRows] = useState(["Whey", "Oats"]);
+      const remove = (row: string): FormAction => async () => {
+        setRows((all) => all.filter((name) => name !== row));
+        return { ok: true, message: "Removed." };
+      };
+      return <ul aria-label="Products">{rows.map((row) => <li key={row}><ActionForm action={remove(row)} submitLabel={`Remove ${row}`} /></li>)}</ul>;
+    }
+    render(<><p id="page-status" role="status" aria-label="Page" /><List /></>);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Whey" }));
+    await waitFor(() => expect(screen.getByRole("status", { name: "Page" })).toHaveTextContent("Removed."));
+    expect(screen.queryByRole("button", { name: "Remove Whey" })).toBeNull();
+    expect(screen.getByRole("list", { name: "Products" })).toHaveFocus();
   });
 });
 
@@ -91,6 +132,11 @@ describe("content security policy", () => {
     const policy = contentSecurityPolicy("abc", false);
     expect(policy).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic';");
     expect(policy).not.toContain("unsafe");
+  });
+
+  it("comes with a rule to use only encrypted connections", async () => {
+    const [everyPage] = await nextConfig.headers!();
+    expect(everyPage?.headers).toContainEqual({ key: "Strict-Transport-Security", value: "max-age=31536000" });
   });
 });
 

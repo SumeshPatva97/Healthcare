@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Env } from "./config/env.js";
+import { createAnswerMemory } from "./lib/answer-memory.js";
 import { createLocalCourier } from "./lib/courier.js";
 import { createKeys } from "./lib/crypto.js";
 import { createDatabase, createRedis } from "./lib/dependencies.js";
@@ -29,6 +30,7 @@ export function startServices(env: Env) {
     courier: createLocalCourier(keys),
     payments: createLocalPayments(keys, createFileStore(folder("payments"))),
     rateLimiter: createRedisRateLimiter(redis),
+    memory: createAnswerMemory({ seconds: 10, most: 500 }),
     background: background.run,
     health: {
       database: async () => void (await db.$queryRaw`SELECT 1`),

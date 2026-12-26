@@ -25,7 +25,13 @@ export default async function EditPage({ params }: PageProps<"/content/[id]">) {
     can("products:read") ? load(api.GET("/v1/admin/categories")) : null,
   ]);
   const { latest, status } = page;
-  const images = [...(page.latest.cover ? [page.latest.cover] : []), ...(library?.data ?? []).filter(({ id }) => id !== page.latest.cover?.id)];
+  // What the page already uses stays a choice, also when it is too old for the list or no longer on sale. Otherwise saving would drop it.
+  const used = [latest.cover, ...latest.blocks.map((block) => ("image" in block ? block.image : null))].filter((image) => image !== null);
+  const images = [...new Map([...used, ...(library?.data ?? [])].map((image) => [image.id, image])).values()];
+  const withChosen = (options: { value: string; label: string }[], chosen: string[]) => [
+    ...options,
+    ...[...new Set(chosen)].filter((id) => !options.some(({ value }) => value === id)).map((id) => ({ value: id, label: "Chosen earlier, not in this list" })),
+  ];
   const hiddenId = <input type="hidden" name="id" value={page.id} />;
   const version = (number: number) => <input type="hidden" name="number" value={number} />;
   const mayEdit = can("cms:update") && status !== "ARCHIVED";
@@ -67,7 +73,9 @@ export default async function EditPage({ params }: PageProps<"/content/[id]">) {
             <input type="hidden" name="basedOn" value={latest.number} />
             <FormField label="Title" name="title" required maxLength={200} defaultValue={latest.title} />
             <BlockEditor
-              blocks={latest.blocks} images={images} products={(products?.data ?? []).map(({ id, name }) => ({ value: id, label: name }))} categories={categoryOptions(categories?.data ?? [])}
+              blocks={latest.blocks} images={images}
+              products={withChosen((products?.data ?? []).map(({ id, name }) => ({ value: id, label: name })), latest.blocks.flatMap((block) => (block.type === "products" ? block.productIds : [])))}
+              categories={withChosen(categoryOptions(categories?.data ?? []), latest.blocks.flatMap((block) => (block.type === "categories" ? block.categoryIds : [])))}
             />
             <h3 className="pt-2 text-lg font-bold">Search and sharing</h3>
             <FormTextArea label="Short summary" name="excerpt" maxLength={400} defaultValue={latest.excerpt ?? ""} hint="Shown in lists of articles" />

@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { safeEqual } from "../lib/crypto.js";
 import { AppError } from "../lib/errors.js";
 import type { Services } from "../lib/services.js";
-import { loadStaff } from "../modules/access/staff-principal.js";
+import { loadStaff, type StaffPrincipal } from "../modules/access/staff-principal.js";
 import type { RequestMeta } from "../modules/audit/audit.js";
 import { loadCustomer } from "../modules/customers/principal.js";
 import type { Realm } from "../modules/identity/realm.js";
@@ -12,6 +12,7 @@ import { cartCookie } from "../modules/cart/cookie.js";
 import type { Guard } from "./routes.js";
 
 export const RECENT_TWO_FACTOR_MS = 10 * 60_000;
+export const hasRecentTwoFactor = ({ session }: StaffPrincipal) => Date.now() - (session.twoFactorAt?.getTime() ?? 0) <= RECENT_TWO_FACTOR_MS;
 
 export function createGuard(services: Services): Guard {
   const { db, keys, rateLimiter, config } = services;
@@ -85,8 +86,7 @@ export function createGuard(services: Services): Guard {
       if (staff.stage !== "complete" && !pendingAllowed) throw new AppError("UNAUTHENTICATED", "Finish two-factor login to continue.");
       if (access.kind === "staff") {
         if (!staff.permissions.has(access.permission)) throw new AppError("FORBIDDEN", "You do not have permission to do this.");
-        const confirmedAt = staff.session.twoFactorAt?.getTime() ?? 0;
-        if (access.recentTwoFactor && Date.now() - confirmedAt > RECENT_TWO_FACTOR_MS) {
+        if (access.recentTwoFactor && !hasRecentTwoFactor(staff)) {
           throw new AppError("REAUTHENTICATION_REQUIRED", "Enter a new two-factor code to confirm this change.");
         }
       }

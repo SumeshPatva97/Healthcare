@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { createHarness } from "./support/harness.js";
+import { SHIP_TO } from "./support/orders.js";
 
 const h = createHarness();
 afterAll(h.close);
@@ -14,10 +15,11 @@ async function order(assignedStaffId: bigint, days: number, { confirmed = true, 
   const number = randomUUID().slice(0, 16);
   await db.order.create({
     data: {
+      addresses: SHIP_TO,
       number, assignedStaffId, status: "DISPATCHED", paymentMethod: "COD", email: "a@shop.test", phone: "+919876543210", placeOfSupply: "27", taxIncluded: true,
       subtotalPaise: 1000, taxPaise: 0, totalPaise: 1000, reservationRef: number, createdAt: at, confirmedAt: confirmed ? at : null,
       // DATE columns hold the day in India.
-      ...(invoicedPaise && { invoice: { create: { number, issuedOn: new Date(new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10)), seller: {}, buyer: {}, placeOfSupply: "27", interState: false, taxablePaise: invoicedPaise, cgstPaise: 0, sgstPaise: 0, igstPaise: 0, totalPaise: invoicedPaise } } }),
+      ...(invoicedPaise && { invoice: { create: { number, issuedOn: new Date(new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10)), seller: {}, buyer: { name: SHIP_TO.create.name, gstin: null, billing: SHIP_TO.create, shipping: SHIP_TO.create }, placeOfSupply: "27", interState: false, taxablePaise: invoicedPaise, cgstPaise: 0, sgstPaise: 0, igstPaise: 0, totalPaise: invoicedPaise } } }),
     },
   });
 }

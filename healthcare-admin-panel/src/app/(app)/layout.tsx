@@ -7,9 +7,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="lg:grid lg:grid-cols-[16rem_1fr]">
       <Sidebar name={session.name} role={session.role} permissions={session.permissions} />
-      <main id="main" className="min-w-0 px-4 py-8 sm:px-8">
+      <main id="main" className="min-w-0 px-4 py-8 wrap-break-word sm:px-8">
         {children}
       </main>
+      {/* For the message of a form that is no longer on the page. ActionForm writes here. */}
+      <p id="announcements" role="status" className="sr-only" />
     </div>
   );
 }

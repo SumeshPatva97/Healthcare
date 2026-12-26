@@ -150,6 +150,15 @@ describe("courier messages", () => {
     expect(await db.shipmentEvent.count({ where: { shipment: { order: { publicId: order.id } } } })).toBe(3);
   });
 
+  it("do not deliver a parcel that has already come back, when an older message arrives late", async () => {
+    const order = await paidOrder(shop, [[await product(), 1]]);
+    await send(admin.client, order.id);
+    const message = (status: string, minutes: number) => ({ eventId: randomUUID(), shipmentId: `local_${order.number}`, status, place: null, occurredAt: new Date(Date.now() + minutes * 60_000).toISOString() });
+    await tell(message("RETURNED", 10));
+    await tell(message("DELIVERED", 5));
+    expect(await load(order.id)).toMatchObject({ status: "DISPATCHED", attention: expect.stringContaining("brought the parcel back"), shipments: [{ status: "RETURNED" }] });
+  });
+
   it("an undelivered parcel goes back to stock, with a credit note for the whole invoice", async () => {
     const item = await product();
     const order = await paidOrder(shop, [[item, 3]]);
@@ -174,6 +183,37 @@ describe("refunds", () => {
     expect(answers.map(({ status }) => status).sort()).toEqual([201, 409]);
     expect((await ask(admin, order.id, { amountPaise: order.totalPaise })).status).toBe(409);
     expect((await load(order.id)).payment!.refundedPaise).toBe(100_00);
+  });
+
+  it("given in full while the parcel was on its way do not stop it from being taken back", async () => {
+    const item = await product();
+    const order = await paidOrder(shop, [[item, 1]]);
+    const { body } = await send(admin.client, order.id);
+    expect((await ask(admin, order.id, { amountPaise: order.totalPaise })).status).toBe(201);
+    const back = await admin.client.post(`/v1/admin/orders/${order.id}/undelivered`, { items: [{ itemId: body.items[0].id, sellable: 1, discarded: 0 }] });
+    expect(back.body.status, JSON.stringify(back.body)).toBe("UNDELIVERED");
+    expect((await item.level()).onHand).toBe(50);
+    expect((await load(order.id)).creditNotes).toHaveLength(1);
+  });
+
+  it("of a cancelled order can be started again after one was refused", async () => {
+    const order = await paidOrder(shop, [[await product({ retailPaise: 3000_00 }), 1]]);
+    const { body } = await admin.client.post(`/v1/admin/orders/${order.id}/cancel`, { reason: "Buyer called" });
+    expect(body.refunds).toMatchObject([{ status: "REQUESTED" }]);
+    await second.client.post(`/v1/admin/refunds/${body.refunds[0].id}/reject`, { note: "Wrong button" });
+    expect((await admin.client.get(`/v1/admin/orders/${order.id}`)).body.can.refund).toBe(true);
+    expect((await ask(admin, order.id, { amountPaise: order.totalPaise })).body).toMatchObject({ status: "REQUESTED", amountPaise: order.totalPaise });
+  });
+
+  it("of a single paisa still get a credit note", async () => {
+    const order = await deliveredOrder(shop, admin.client, [[await product({ retailPaise: 1180_00 }), 1]]);
+    expect((await ask(admin, order.id, { amountPaise: 6 })).status).toBe(201);
+    // The GST so far now rounds up to 2 paise, which is more than this refund.
+    expect((await ask(admin, order.id, { amountPaise: 1 })).status).toBe(201);
+    expect((await ask(admin, order.id, { amountPaise: 1000_00 })).status).toBe(201);
+    expect((await ask(admin, order.id, { amountPaise: order.totalPaise - 1000_07 })).status).toBe(201);
+    const { invoice, creditNotes } = await load(order.id);
+    expect(creditNotes.reduce((sum, note) => sum + note.cgstPaise, 0)).toBe(invoice!.cgstPaise);
   });
 
   it("the database itself refuses more than was paid", async () => {

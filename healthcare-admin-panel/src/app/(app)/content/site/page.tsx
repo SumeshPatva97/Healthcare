@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ActionForm, FormField, FormTextArea } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { ImagePicker } from "@/components/ui/image-picker";
-import { NoAccess, PageTitle, Panel } from "@/components/ui/page-parts";
+import { NoAccess, PageTitle, Panel, Reveal } from "@/components/ui/page-parts";
 import { RowsField } from "@/components/ui/rows-field";
 import { Tick } from "@/components/ui/tick";
 import { api, load } from "@/lib/api/server";
@@ -30,8 +30,14 @@ export default async function SitePage() {
   const hidden = (row?: { id: string }) => row && <input type="hidden" name="id" value={row.id} />;
   const show = (row?: { published: boolean }) => publisher && <Tick name="published" label="Show to visitors" defaultChecked={row?.published} />;
   const state = (row: { published: boolean }) => (row.published ? <Badge tone="success">Shown</Badge> : <Badge>Hidden</Badge>);
-  const remove = (kind: string, row: { id: string }) =>
-    can("cms:delete") && <ActionForm action={removeItem} submitLabel="Delete" variant="danger" className="mt-3">{hidden(row)}<input type="hidden" name="kind" value={kind} /></ActionForm>;
+  const remove = (kind: "banner" | "popup" | "faq" | "redirect", row: { id: string }) =>
+    can("cms:delete") && (
+      <div className="mt-3">
+        <Reveal title={`Delete this ${kind === "faq" ? "question" : kind}`}>
+          <ActionForm action={removeItem} submitLabel="Delete" variant="danger">{hidden(row)}<input type="hidden" name="kind" value={kind} /></ActionForm>
+        </Reveal>
+      </div>
+    );
   const shownFields = (row?: Shown) => (
     <div className="grid gap-4 sm:grid-cols-2">
       <FormField label="Button text" name="linkLabel" maxLength={60} defaultValue={row?.linkLabel ?? ""} />
@@ -48,7 +54,7 @@ export default async function SitePage() {
       <FormField label="Text" name="text" maxLength={300} defaultValue={row?.text ?? ""} />
       {shownFields(row)}
       <FormField label="Place in the list" name="position" type="number" min={0} defaultValue={row?.position ?? banners.data.length} />
-      <ImagePicker name="imageId" legend="Image (optional)" images={library.data} selected={row?.imageId ? [row.imageId] : []} />
+      <ImagePicker key={row?.imageId ?? banners.data.length} name="imageId" legend="Image (optional)" images={library.data} selected={row?.imageId ? [row.imageId] : []} />
       {show(row)}
     </ActionForm>
   );
@@ -81,7 +87,7 @@ export default async function SitePage() {
           <ActionForm action={saveMenu} submitLabel="Save menu" variant="secondary">
             <input type="hidden" name="place" value={menu.place} />
             <RowsField
-              name="items" legend="Links" addLabel="Add a link" hint="To place a link inside the main link above it, write yes in the last box." rows={menuRows(menu.items)}
+              key={JSON.stringify(menu.items)} name="items" legend="Links" addLabel="Add a link" hint="To place a link inside the main link above it, write yes in the last box." rows={menuRows(menu.items)}
               columns={[{ key: "label", label: "Text" }, { key: "href", label: "Link", wide: true }, { key: "inside", label: "Inside the one above?" }]}
             />
           </ActionForm>

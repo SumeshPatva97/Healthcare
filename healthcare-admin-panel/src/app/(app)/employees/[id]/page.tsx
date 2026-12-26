@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ActionForm, FormField, FormSelect, FormTextArea } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { CheckboxGroup } from "@/components/ui/checkbox-group";
-import { Details, NoAccess, PageTitle, Panel } from "@/components/ui/page-parts";
+import { Details, NoAccess, PageTitle, Panel, Reveal } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
 import { employeeStatus, formatDateTime, roles } from "@/lib/labels";
 import { managerOptions } from "@/lib/managers";
@@ -45,7 +45,7 @@ export default async function EmployeePage({ params }: PageProps<"/employees/[id
             {hiddenId}
             <FormField label="Name" name="name" defaultValue={employee.name} required maxLength={120} />
             <FormField label="Phone" name="phone" type="tel" defaultValue={employee.phone ?? ""} />
-            <FormSelect label="Reports to" name="managerId" defaultValue={employee.manager?.id ?? ""} options={await managerOptions(employee.id)} />
+            <FormSelect label="Reports to" name="managerId" defaultValue={employee.manager?.id ?? ""} options={await managerOptions(employee)} />
           </ActionForm>
         </Panel>
       )}
@@ -55,7 +55,7 @@ export default async function EmployeePage({ params }: PageProps<"/employees/[id
           <p className="text-muted">{employee.name} can open only the modules ticked here. What they can do in each one depends on their role.</p>
           <ActionForm action={changeModules} submitLabel="Save modules" keepValues>
             {hiddenId}
-            <CheckboxGroup legend="Modules" name="modules" selected={employee.modules} options={matrix.modules.map(({ key, label }) => ({ value: key, label }))} />
+            <CheckboxGroup key={employee.modules.join()} legend="Modules" name="modules" selected={employee.modules} options={matrix.modules.map(({ key, label }) => ({ value: key, label }))} />
           </ActionForm>
         </Panel>
       )}
@@ -92,7 +92,7 @@ export default async function EmployeePage({ params }: PageProps<"/employees/[id
           ) : (
             <>
               <p className="text-muted">They are logged out everywhere at once. Their past work stays.</p>
-              <ActionForm action={disable} submitLabel="Disable account" variant="danger">{hiddenId}</ActionForm>
+              <Reveal title={`Disable the account of ${employee.name}`}><ActionForm action={disable} submitLabel="Disable account" variant="danger">{hiddenId}</ActionForm></Reveal>
             </>
           )}
         </Panel>

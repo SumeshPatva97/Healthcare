@@ -51,6 +51,13 @@ describe("errors", () => {
     expect(response.body.error.requestId).toBe(response.headers["x-request-id"]);
   });
 
+  it("calls a broken address or body encoding a bad request, not our failure", async () => {
+    const { app, logs } = setup();
+    expect((await request(app).get("/v1/store/products/%E0%A4%A")).status).toBe(400);
+    expect((await request(app).post("/v1/admin/auth/login").set("Content-Type", "application/json; charset=oops").send("{}")).status).toBe(400);
+    expect(logs.join("")).not.toContain("Request failed");
+  });
+
   it("rejects invalid JSON and oversized bodies", async () => {
     const { app } = setup();
     const invalid = await request(app).post("/v1/admin/auth/login").type("json").send("{oops").expect(400);

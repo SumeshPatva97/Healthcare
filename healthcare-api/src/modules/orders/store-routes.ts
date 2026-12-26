@@ -18,7 +18,7 @@ import { encryptDestination, refundDestination } from "../payments/destination.j
 import { receiveMessage } from "../payments/messages.js";
 import { readSetting } from "../settings/settings.js";
 import { assertDelivered, checkDelivery } from "./delivery.js";
-import { accessKey, heldBy, keyQuery } from "./holder.js";
+import { accessKey, heldBy, keyQuery, ordersOf } from "./holder.js";
 import { once } from "./idempotency.js";
 import { cancelOrder, confirmOrder, lockOrder, returnDeadline } from "./lifecycle.js";
 import { codeHash, createOrder, MAX_CODE_ATTEMPTS, paymentMethods, sendCode, startPayment } from "./place.js";
@@ -182,7 +182,7 @@ export function orderStoreRoutes(services: Services): RouteDefinition[] {
       query: z.object({ page: pageQuery.page, pageSize: pageQuery.pageSize }),
       responses: { 200: { description: "Newest first", schema: listOf(orderRow) } },
       async handler({ customer, query }) {
-        const where: Prisma.OrderWhereInput = { OR: [{ customerId: customer.id }, ...(customer.business ? [{ organisationId: customer.business.id }] : [])] };
+        const where: Prisma.OrderWhereInput = { OR: ordersOf(customer) };
         const [rows, total] = await Promise.all([
           db.order.findMany({ where, include: { items: { orderBy: { id: "asc" } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], ...pageOf(query) }),
           db.order.count({ where }),

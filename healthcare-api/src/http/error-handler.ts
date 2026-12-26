@@ -12,10 +12,11 @@ function toAppError(error: unknown): AppError {
     const fields = error.issues.map(({ path, message }) => ({ path: path.join("."), message }));
     return new AppError("VALIDATION_FAILED", "Some details need correcting.", fields);
   }
-  // Errors raised by Express while reading the request body.
-  const type = (error as { type?: unknown } | null)?.type;
+  // Errors raised by Express while reading the request.
+  const { type, status } = (error ?? {}) as { type?: unknown; status?: unknown };
   if (type === "entity.too.large") return new AppError("PAYLOAD_TOO_LARGE", "The request is too big.");
   if (type === "entity.parse.failed") return new AppError("MALFORMED_REQUEST", "The request is not valid JSON.");
+  if (typeof status === "number" && status >= 400 && status < 500) return new AppError("MALFORMED_REQUEST", "The request could not be read.");
   return new AppError("INTERNAL_ERROR", "Something went wrong. Please try again.");
 }
 

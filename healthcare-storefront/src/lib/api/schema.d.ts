@@ -4348,6 +4348,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         note?: string;
+                        version: string;
                     };
                 };
             };
@@ -4388,6 +4389,59 @@ export interface paths {
         get?: never;
         put?: never;
         /** Reject an application */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        note: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Organisation"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/organisations/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a suspended business for good. Its orders and invoices stay. */
         post: {
             parameters: {
                 query?: never;
@@ -14734,7 +14788,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
+                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "business.approved" | "business.rejected" | "business.suspended" | "business.closed" | "business.information" | "privacy.completed" | "privacy.rejected" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
                     channel: "EMAIL" | "SMS";
                 };
                 cookie?: never;
@@ -14777,7 +14831,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
+                    key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "business.approved" | "business.rejected" | "business.suspended" | "business.closed" | "business.information" | "privacy.completed" | "privacy.rejected" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
                     channel: "EMAIL" | "SMS";
                 };
                 cookie?: never;
@@ -16268,6 +16322,7 @@ export interface components {
         Organisation: components["schemas"]["OrganisationSummary"] & {
             contactName: string;
             contactPhone: string;
+            version: string;
             /** Format: uuid */
             priceListId: string | null;
             documents: {
@@ -17908,7 +17963,7 @@ export interface components {
         };
         MessageTemplate: {
             /** @enum {string} */
-            key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
+            key: "order.confirmed" | "order.awaiting_transfer" | "order.transfer_rejected" | "order.cancelled" | "order.expired" | "order.dispatched" | "order.delivered" | "order.link" | "refund.details_needed" | "refund.completed" | "return.requested" | "return.approved" | "return.rejected" | "quote.sent" | "quote.declined" | "grievance.received" | "grievance.reply" | "grievance.resolved" | "business.approved" | "business.rejected" | "business.suspended" | "business.closed" | "business.information" | "privacy.completed" | "privacy.rejected" | "staff.attention" | "staff.new_quote" | "staff.new_return" | "staff.new_grievance" | "staff.lead_message" | "staff.lead_assigned" | "staff.lead_reminder";
             label: string;
             placeholders: {
                 name: string;

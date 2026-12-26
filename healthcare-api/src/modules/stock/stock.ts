@@ -88,7 +88,16 @@ export async function releaseExpiredReservations(db: Database): Promise<number> 
     take: 500,
   });
   let released = 0;
-  for (const { reference } of due) released += await busyTransaction(db, (tx) => releaseStock(tx, reference, "EXPIRED"));
+  const errors: unknown[] = [];
+  for (const { reference } of due) {
+    try {
+      released += await busyTransaction(db, (tx) => releaseStock(tx, reference, "EXPIRED"));
+    } catch (error) {
+      // One that cannot be released must not keep the stock of all others.
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw errors[0];
   return released;
 }
 

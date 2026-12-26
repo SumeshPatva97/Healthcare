@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FormattedText } from "@/components/formatted-text";
 import { SitePopup } from "@/components/site-popup";
 import { contentSecurityPolicy } from "@/proxy";
@@ -30,6 +30,15 @@ describe("SitePopup", () => {
     expect(screen.queryByText("Welcome")).toBeNull();
     rerender(<SitePopup popup={{ ...popup, id: "two", title: "News" }} />);
     expect(screen.getByText("News")).toBeInTheDocument();
+  });
+
+  it("opens and closes when the browser blocks storage", async () => {
+    const blocked = () => { throw new DOMException("Blocked", "SecurityError"); };
+    const spies = [vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked), vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked)];
+    render(<SitePopup popup={{ ...popup, id: "three" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Close notice" }));
+    expect(screen.queryByText("Welcome")).toBeNull();
+    spies.forEach((spy) => spy.mockRestore());
   });
 });
 

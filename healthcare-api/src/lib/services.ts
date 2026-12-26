@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import type { AnswerMemory } from "./answer-memory.js";
 import type { Courier } from "./courier.js";
 import type { Keys } from "./crypto.js";
 import type { HealthCheck } from "./dependencies.js";
@@ -22,6 +23,8 @@ export type Services = {
   courier: Courier;
   payments: PaymentProvider;
   rateLimiter: RateLimiter;
+  /** Left out in tests, where every change must show at once. */
+  memory?: AnswerMemory;
   health: { database: HealthCheck; redis: HealthCheck };
   config: {
     storefrontOrigin: string;

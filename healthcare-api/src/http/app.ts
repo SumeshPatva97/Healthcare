@@ -137,7 +137,7 @@ export function createApp(services: Services) {
   const { storefrontOrigin, adminOrigin } = services.config;
   app.use(cors({ origin: [storefrontOrigin, adminOrigin], credentials: true, exposedHeaders: ["X-Request-Id"] }));
 
-  app.use(buildRouter(allRoutes(services), createGuard(services)));
+  app.use(buildRouter(allRoutes(services), createGuard(services), services.memory));
   app.use(notFound);
   app.use(errorHandler);
   return app;

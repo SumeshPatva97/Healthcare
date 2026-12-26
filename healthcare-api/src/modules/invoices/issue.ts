@@ -89,11 +89,12 @@ export async function issueCreditNote(tx: Transaction, { order, invoice, reason,
   const credited = lines.map(({ item, quantity, amountPaise }) => {
     const orderItemId = order.items.find(({ publicId }) => publicId === item)?.id ?? null;
     const row = original.find((candidate) => candidate.orderItemId === orderItemId)!;
-    const before = earlier.filter((candidate) => candidate.orderItemId === orderItemId).reduce((sum, { totalPaise }) => sum + totalPaise, 0);
+    const { totalPaise: before, taxablePaise: taxableBefore } = add(earlier.filter((candidate) => candidate.orderItemId === orderItemId));
     if (before + amountPaise > row.totalPaise) throw new AppError("CONFLICT", "This is more than the invoice still holds for one of the products.");
     const tax = row.cgstPaise + row.sgstPaise + row.igstPaise;
     const taxUpTo = (amount: number) => 2 * Math.round((tax * amount) / row.totalPaise / 2);
-    const taxPaise = taxUpTo(before + amountPaise) - taxUpTo(before);
+    // Never more GST than the amount itself. The next note makes up for it.
+    const taxPaise = Math.min(taxUpTo(before + amountPaise) - (before - taxableBefore), 2 * Math.floor(amountPaise / 2));
     const { description, hsnCode, taxRate } = row;
     return { orderItemId, description, hsnCode, taxRate, quantity, taxablePaise: amountPaise - taxPaise, ...splitTax(taxPaise, invoice.interState), totalPaise: amountPaise };
   });

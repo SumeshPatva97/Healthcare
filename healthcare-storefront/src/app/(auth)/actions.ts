@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { submit, textFrom, type FormState } from "@/lib/api/form";
 import { api } from "@/lib/api/server";
@@ -56,7 +57,12 @@ export async function resetPassword(_state: FormState, form: FormData): Promise<
   return state;
 }
 
+const LOGIN_COOKIE = /^(?:__Host-)?healtheasy_customer(?:_csrf)?$/;
+
 export async function logout(): Promise<void> {
-  await api.POST("/v1/store/auth/logout");
+  await api.POST("/v1/store/auth/logout").catch(() => null);
+  // The API removes the cookies only from a login that still works. Changing them also makes the browser forget the pages shown before.
+  const jar = await cookies();
+  for (const { name } of jar.getAll()) if (LOGIN_COOKIE.test(name)) jar.set(name, "", { path: "/", maxAge: 0, httpOnly: true, sameSite: "lax", secure: name.startsWith("__Host-") });
   redirect("/login");
 }

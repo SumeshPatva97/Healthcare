@@ -18,7 +18,7 @@ export default function RegisterPage() {
         <FormField label="Email" name="email" type="email" required autoComplete="email" />
         <FormField label="Mobile number" name="phone" type="tel" autoComplete="tel" />
         <FormField label="Password" name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" hint="At least 10 characters. A few unrelated words work well." />
-        <FormCheckbox name="acceptTerms" required label="I accept the terms and the privacy policy." />
+        <FormCheckbox name="acceptTerms" required label={<>I accept the <TextLink href="/policies/terms" target="_blank">terms</TextLink> and the <TextLink href="/policies/privacy-policy" target="_blank">privacy policy</TextLink>.</>} />
         <FormCheckbox name="marketingEmail" label="Email me about offers and new products. (optional)" />
       </ActionForm>
     </AuthPage>

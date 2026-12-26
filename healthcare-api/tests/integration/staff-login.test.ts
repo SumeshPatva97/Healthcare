@@ -87,6 +87,17 @@ describe("staff login", () => {
     expect(statuses).toEqual([400, 400, 400, 400, 400, 429]);
   });
 
+  it("counts guesses sent at the same moment one by one", async () => {
+    const admin = await h.createStaff({ role: "admin" });
+    const token = admin.client.cookies.get("healtheasy_staff")!;
+    const together = (send: () => Promise<{ status: number }>) => Promise.all(Array.from({ length: 15 }, send)).then((all) => all.map(({ status }) => status));
+    const codes = await together(() => h.client("staff").useSession(token).post("/v1/admin/auth/two-factor", { code: "not-a-code" }));
+    expect(codes.filter((status) => status === 400)).toHaveLength(5);
+    const passwords = await together(() => h.client("staff").post("/v1/admin/auth/login", { email: admin.email, password: "wrong password" }));
+    expect(passwords.filter((status) => status === 401)).toHaveLength(5);
+    expect(new Set([...codes, ...passwords])).toEqual(new Set([400, 401, 429]));
+  });
+
   it("ends idle, expired and logged-out sessions", async () => {
     for (const change of [{ lastSeenAt: new Date(Date.now() - 31 * 60_000) }, { expiresAt: new Date(Date.now() - 1) }]) {
       const person = await h.createStaff({ role: "admin" });
@@ -128,6 +139,12 @@ describe("staff login", () => {
     expect((await admin.client.get("/v1/admin/auth/session")).status).toBe(401);
     // A new password does not get around 2FA.
     expect((await visitor.post("/v1/admin/auth/login", { email: admin.email, password: "another long password" })).body.stage).toBe("two_factor");
+  });
+
+  it("sends one person no more than five reset links in an hour", async () => {
+    const admin = await h.createStaff({ role: "admin" });
+    for (let i = 0; i < 7; i += 1) await h.client("staff").post("/v1/admin/auth/forgot-password", { email: admin.email });
+    expect(h.emails.filter(({ to }) => to === admin.email)).toHaveLength(5);
   });
 
   it("keeps passwords, codes and tokens out of logs, the database and audit records", async () => {

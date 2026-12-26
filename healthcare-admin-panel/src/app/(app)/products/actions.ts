@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { jsonFrom, listFrom, numberFrom, optionalFrom, paiseFrom, submit, textFrom, type FormState } from "@/lib/api/form";
+import { jsonFrom, listFrom, numberFrom, optionalFrom, paiseFrom, submit, textFrom, typedValues, type FormState } from "@/lib/api/form";
 import { save } from "@/lib/api/protected-submit";
 import { api } from "@/lib/api/server";
 import { rawFile } from "@/lib/api/upload";
@@ -78,7 +78,7 @@ export async function saveVariant(_state: FormState, form: FormData): Promise<Fo
     wholesaleMinQuantity: numberFrom(form, "wholesaleMinQuantity"),
     wholesaleMultiple: numberFrom(form, "wholesaleMultiple"),
     lowStockLevel: numberFrom(form, "lowStockLevel"),
-    attributeValueIds: listFrom(form, "attributeValueIds"),
+    attributeValueIds: [...form].flatMap(([name, value]) => (name.startsWith("attributeValueIds.") && typeof value === "string" && value ? [value] : [])),
     position: Number(textFrom(form, "position")) || 0,
   };
   if (!variantId) return save(form, () => api.POST("/v1/admin/products/{id}/variants", { ...path(form), body }), "Variant added.");
@@ -91,14 +91,14 @@ export async function saveVariant(_state: FormState, form: FormData): Promise<Fo
 
 export async function addImage(_state: FormState, form: FormData): Promise<FormState> {
   const file = fileFrom(form);
-  if (!(file instanceof File)) return file;
+  if (!(file instanceof File)) return { ...file, values: typedValues(form) };
   return save(form, () => api.POST("/v1/admin/products/{id}/images", { params: { path: { id: id(form) }, query: { fileName: file.name.slice(-150), alt: textFrom(form, "alt") } }, ...rawFile(file) }), "Image added.");
 }
 
 type DocumentKind = "FSSAI_LICENCE" | "AYUSH_LICENCE" | "LAB_REPORT" | "LABEL_ARTWORK" | "IMPORT_LICENCE" | "OTHER";
 export async function addDocument(_state: FormState, form: FormData): Promise<FormState> {
   const file = fileFrom(form);
-  if (!(file instanceof File)) return file;
+  if (!(file instanceof File)) return { ...file, values: typedValues(form) };
   const query = { kind: textFrom(form, "kind") as DocumentKind, fileName: file.name.slice(-150), expiresOn: optionalFrom(form, "expiresOn") ?? undefined };
   return save(form, () => api.POST("/v1/admin/products/{id}/documents", { params: { path: { id: id(form) }, query }, ...rawFile(file) }), "Document added.");
 }

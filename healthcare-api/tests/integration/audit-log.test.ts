@@ -200,8 +200,8 @@ it("makes a file of the same entries and records the download", async () => {
 it("offers every area that the code writes", () => {
   const folder = "src/modules";
   const code = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".ts")).map((name) => readFileSync(`${folder}/${name}`, "utf8")).join("\n");
-  // Actions look like "order.dispatched". Names of form fields look the same and are left out.
+  // Actions look like "order.dispatched". Some names of form fields and messages look the same and are left out.
   const written = new Set([...code.matchAll(/"([a-z_]{3,})\.[a-z_]+"/g)].map(([, area]) => area!));
-  written.delete("shipping");
+  for (const name of ["shipping", "business", "privacy"]) written.delete(name);
   expect([...written].filter((area) => !(AREAS as readonly string[]).includes(area))).toEqual([]);
 });

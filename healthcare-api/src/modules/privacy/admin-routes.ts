@@ -7,6 +7,7 @@ import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { writeAudit } from "../audit/audit.js";
 import { removeTwoFactor } from "../identity/two-factor.js";
+import { notify } from "../notifications/notify.js";
 import { fileFormat, sendFile } from "../reports/files.js";
 import { personalData } from "./copy.js";
 
@@ -36,16 +37,20 @@ const toView = (row: Prisma.DataRequestGetPayload<{ include: typeof include }>) 
  * Removes personal details and keeps an empty record, so order and tax records still point somewhere.
  * Orders and invoices keep the name and address on them, because tax law asks for complete records (A-027).
  * An adviser must confirm the retention rules before launch (R-003).
+ * Returns the stored files to delete once this is saved.
  */
-async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
+async function anonymise(tx: Transaction, customerId: bigint): Promise<string[]> {
   const owns = await tx.organisationMember.findFirst({
     where: { customerId, role: "OWNER", organisation: { status: { in: ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "SUSPENDED"] } } },
   });
-  if (owns) throw new AppError("CONFLICT", "This person owns a business account. Close or reject the business first.");
+  if (owns) throw new AppError("CONFLICT", "This person owns a business account. Reject the application, or suspend and then close the business first.");
   const open = await tx.order.count({ where: { customerId, status: { in: ["PENDING", "CONFIRMED", "DISPATCHED"] } } });
   const owed = await tx.refund.count({ where: { order: { customerId }, status: { in: ["REQUESTED", "APPROVED"] } } });
   const returns = await tx.returnRequest.count({ where: { order: { customerId }, status: { in: ["REQUESTED", "APPROVED"] } } });
-  const complaints = await tx.grievance.count({ where: { customerId, status: { not: "RESOLVED" } } });
+  const { email, phone } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
+  // Messages sent without logging in are found by email. What another account sent is never theirs.
+  const mine = { OR: [{ customerId }, { customerId: null, email }] };
+  const complaints = await tx.grievance.count({ where: { ...mine, status: { not: "RESOLVED" } } });
   if (open || owed || returns || complaints) throw new AppError("CONFLICT", "This person still has an open order, return, refund or complaint. Finish it first.");
   const where = { ownerId: customerId };
   await tx.customerSession.deleteMany({ where });
@@ -53,14 +58,19 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
   await removeTwoFactor(tx, "customer", customerId);
   await tx.customerAddress.deleteMany({ where: { customerId } });
   await tx.organisationMember.deleteMany({ where: { customerId, role: "BUYER" } });
+  // Of a business that ordered, only what its orders and invoices show is kept. Of any other, nothing.
+  const rejected = { status: "REJECTED", members: { some: { customerId, role: "OWNER" } } } satisfies Prisma.OrganisationWhereInput;
+  const files = await tx.organisationDocument.findMany({ where: { organisation: rejected }, select: { storageKey: true } });
+  await tx.organisation.deleteMany({ where: { ...rejected, orders: { none: {} }, quotes: { none: {} } } });
+  await tx.organisationDocument.deleteMany({ where: { organisation: rejected } });
+  await tx.organisation.updateMany({ where: rejected, data: { contactName: "Deleted", contactPhone: "" } });
   await tx.wishlistItem.deleteMany({ where: { customerId } });
   await tx.productReview.deleteMany({ where: { customerId } });
-  const { email } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
-  await tx.lead.deleteMany({ where: { OR: [{ customerId }, { email }] } });
+  await tx.lead.deleteMany({ where: mine });
   await tx.newsletterSubscriber.deleteMany({ where: { email } });
   await tx.cart.deleteMany({ where: { customerId } });
-  await tx.notificationOutbox.deleteMany({ where: { recipient: email } });
-  await tx.grievance.deleteMany({ where: { OR: [{ customerId }, { email }] } });
+  await tx.notificationOutbox.deleteMany({ where: { recipient: { in: [email, ...(phone ? [phone] : [])] } } });
+  await tx.grievance.deleteMany({ where: mine });
   await tx.customer.update({
     where: { id: customerId },
     data: {
@@ -73,6 +83,7 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
       status: "ANONYMISED",
     },
   });
+  return files.map(({ storageKey }) => storageKey);
 }
 
 export function privacyAdminRoutes(services: Services): RouteDefinition[] {
@@ -127,7 +138,7 @@ export function privacyAdminRoutes(services: Services): RouteDefinition[] {
       body: z.object({ status: z.enum(["COMPLETED", "REJECTED"]), resolution: text(1000) }),
       responses: { 200: { description: "Saved", schema: requestView } },
       async handler({ staff, params, body, meta }) {
-        const { before, after } = await services.db.$transaction(async (tx) => {
+        const { after, files } = await services.db.$transaction(async (tx) => {
           const found = await tx.dataRequest.findUnique({ where: { publicId: params.id }, include });
           if (!found) throw new AppError("NOT_FOUND", "We could not find this request.");
           const saved = await tx.dataRequest.updateMany({
@@ -135,8 +146,9 @@ export function privacyAdminRoutes(services: Services): RouteDefinition[] {
             data: { ...body, handledById: staff.id, resolvedAt: new Date() },
           });
           if (saved.count !== 1) throw new AppError("CONFLICT", "This request is already closed.");
+          let files: string[] = [];
           if (found.type === "DELETION" && body.status === "COMPLETED") {
-            await anonymise(tx, found.customer.id);
+            files = await anonymise(tx, found.customer.id);
             // The details may repeat what the person asked us to delete.
             await tx.dataRequest.updateMany({ where: { customerId: found.customer.id }, data: { details: null } });
           }
@@ -146,12 +158,10 @@ export function privacyAdminRoutes(services: Services): RouteDefinition[] {
             entity: { type: "customer", id: found.customer.publicId },
             changes: { type: found.type },
           });
-          return { before: found, after: await tx.dataRequest.findUniqueOrThrow({ where: { id: found.id }, include }) };
+          await notify(tx, { template: body.status === "COMPLETED" ? "privacy.completed" : "privacy.rejected", about: { privacyRequest: found.publicId }, to: { email: found.customer.email } });
+          return { files, after: await tx.dataRequest.findUniqueOrThrow({ where: { id: found.id }, include }) };
         });
-        const outcome = body.status === "COMPLETED" ? "completed" : "closed without the change you asked for";
-        services.background(() =>
-          services.messenger.email({ to: before.customer.email, subject: "About your data request", text: `Your data request is ${outcome}.\n\n${body.resolution}` }),
-        );
+        for (const key of files) services.background(() => services.documents.delete(key));
         return toView(after);
       },
     }),

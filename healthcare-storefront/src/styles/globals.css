@@ -26,6 +26,17 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Keeps what has the keyboard focus clear of the header, which stays in view from this width, and of a notice at the bottom. */
+@media (width >= 48rem) {
+  html {
+    scroll-padding-top: 9rem;
+  }
+}
+
+html:has([data-notice]) {
+  scroll-padding-bottom: 16rem;
+}
+
 /* A soft glow gives the glass header something to refract. It is faint enough not to affect text contrast. */
 body::before {
   content: "";

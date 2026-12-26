@@ -11,7 +11,7 @@ Healthcare and nutrition store with CMS and CRM. Start with the [project status]
 
 ## Run it
 
-Needs Node.js 22.12 or later and Docker Desktop, which must be open.
+Needs Node.js 26 (22.12 or later also works) and Docker Desktop, which must be open.
 
 First time only, from this folder:
 
@@ -50,6 +50,8 @@ No real emails or SMS are sent yet. Each message, including login links and code
 |---|---|
 | `node scripts/check.mjs` | Contrast, types, lint and tests for all apps |
 | `node scripts/check.mjs --build` | The same, plus production builds |
+| `node scripts/load-test.mjs` | Speed of the catalogue with 100 visitors |
+| `node scripts/check-restore.mjs` | Backs up the local database, restores a copy and compares every table |
 | `npm run test:integration` in `healthcare-api` | Tests against a separate local test database and Redis |
 
 After changing an API route, run `npm run openapi` in `healthcare-api`, then `npm run api:types` in both websites.

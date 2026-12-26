@@ -1,6 +1,8 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { link } from "../../src/http/fields.js";
 import { addDays, indiaDate, toDay } from "../../src/lib/dates.js";
+import { toXlsx } from "../../src/lib/spreadsheet.js";
 import { parseIngredients, parseNutrients, rupeesToPaise } from "../../src/modules/catalogue/import-check.js";
 import { importTemplate, readImportFile } from "../../src/modules/catalogue/import-file.js";
 import { isValidBarcode, toSlug } from "../../src/modules/catalogue/product-input.js";
@@ -74,6 +76,39 @@ describe("catalogue text", () => {
   it("reads its own template", async () => {
     const [row] = await readImportFile(Buffer.from(importTemplate()));
     expect(row).toMatchObject({ line: 2, values: { sku: "EXAMPLE-1KG", mrp: "2499", nutrients: expect.stringContaining("Protein") } });
+  });
+});
+
+describe("Excel import", () => {
+  const values: Record<string, string> = { "Product name": "Whey", Brand: "Own", Classification: "Supplement", "Variant name": "1 kg", SKU: "WHEY-1", "Net quantity": "1 kg", "Weight in grams": "1200", MRP: "2499" };
+  const workbook = toXlsx([{ title: "Products", columns: Object.keys(values).map((label) => ({ label, type: "text" as const })), rows: [Object.values(values)] }]);
+  const withRows = (rows: string) => {
+    const files = unzipSync(workbook);
+    const path = "xl/worksheets/sheet1.xml";
+    return Buffer.from(zipSync({ ...files, [path]: strToU8(strFromU8(files[path]!).replace("</sheetData>", `${rows}</sheetData>`)) }));
+  };
+  const problem = (file: Buffer) => readImportFile(file).then(() => null, (error: { fields?: { message: string }[] }) => error.fields?.[0]?.message);
+
+  it("reads an ordinary workbook", async () => {
+    expect(await readImportFile(workbook)).toEqual([{ line: 2, values: expect.objectContaining({ sku: "WHEY-1", mrp: "2499" }) }]);
+  });
+  it.each([
+    ["a cell far to the right", '<row r="900"><c r="ABC900"><v>1</v></c></row>'],
+    ["a cell far down", '<row r="60000"><c r="A60000"><v>1</v></c></row>'],
+    ["a hidden address", '<row r="900"><c r="&#65;BC900"><v>1</v></c></row>'],
+    ["a very wide row without addresses", `<row>${"<c/>".repeat(5000)}<c><v>1</v></c></row>`],
+    ["very many rows without addresses", "<row><c><v>1</v></c></row>".repeat(20_000)],
+  ])("refuses %s, which would fill the memory", async (_, rows) => {
+    expect(await problem(withRows(rows))).toContain("outside the table");
+  });
+  it("does not believe a size that the file itself claims", async () => {
+    const file = withRows(`<row><c><v>${"1".repeat(31 * 1024 * 1024)}</v></c></row>`);
+    expect(await problem(file)).toContain("too large");
+    // The size is written in the list at the end of the zip, 24 bytes after the start of each entry.
+    for (let at = file.indexOf("PK\x01\x02", 0, "latin1"); at >= 0; at = file.indexOf("PK\x01\x02", at + 4, "latin1")) {
+      if (file.readUInt32LE(at + 24) > 1024 * 1024) file.writeUInt32LE(1000, at + 24);
+    }
+    expect(await problem(file)).toContain("could not be read");
   });
 });
 

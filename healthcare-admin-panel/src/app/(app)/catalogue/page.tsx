@@ -35,13 +35,19 @@ export default async function CataloguePage() {
       </div>
     </ActionForm>
   );
+  const parentOptions = (category?: (typeof categories.data)[number]) => {
+    const options = categoryOptions(categories.data).filter(({ value }) => value !== category?.id);
+    // An archived parent is not a choice, but saving must not move the category out of it.
+    const parent = categories.data.find(({ id }) => id === category?.parentId);
+    return parent && !options.some(({ value }) => value === parent.id) ? [...options, { value: parent.id, label: parent.name }] : options;
+  };
   const categoryForm = (category?: (typeof categories.data)[number]) => (
     <ActionForm action={saveCategory} submitLabel={category ? "Save category" : "Add category"} variant="secondary" className="space-y-4 pt-4">
       {category && <input type="hidden" name="id" value={category.id} />}
       <div className="grid gap-4 sm:grid-cols-3">
         <FormField label="Name" name="name" required maxLength={120} defaultValue={category?.name} />
         <FormField label="Web address" name="slug" required maxLength={140} defaultValue={category?.slug} />
-        <FormSelect label="Inside" name="parentId" defaultValue={category?.parentId ?? ""} options={[{ value: "", label: "Nothing, it is a main category" }, ...categoryOptions(categories.data).filter(({ value }) => value !== category?.id)]} />
+        <FormSelect label="Inside" name="parentId" defaultValue={category?.parentId ?? ""} options={[{ value: "", label: "Nothing, it is a main category" }, ...parentOptions(category)]} />
         <FormField label="Place in the list" name="position" type="number" min={0} defaultValue={category?.position ?? 0} />
         <FormField label="Shelf life to keep, in %" name="minShelfPercent" type="number" min={0} max={90} defaultValue={category?.minShelfPercent ?? ""} hint="Empty uses the general setting" />
         <FormField label="Shelf life to keep, in days" name="minShelfDays" type="number" min={0} max={365} defaultValue={category?.minShelfDays ?? ""} hint="Empty uses the general setting" />
@@ -56,6 +62,14 @@ export default async function CataloguePage() {
         <input type="hidden" name="archived" value={row.archived ? "no" : "yes"} />
       </ActionForm>
     );
+  const requirements = (row: (typeof classes.data)[number]) => (
+    <>
+      <p className="font-semibold">Details</p>
+      <CheckboxGroup key={`fields ${row.fields.join()}`} legend={`Details for ${row.name}`} name="fields" selected={row.fields} options={Object.entries(FIELDS).map(([value, label]) => ({ value, label }))} />
+      <p className="font-semibold">Documents</p>
+      <CheckboxGroup key={`documents ${row.documents.join()}`} legend={`Documents for ${row.name}`} name="documents" selected={row.documents} options={DOCUMENTS.map((value) => ({ value, label: words(value) }))} />
+    </>
+  );
   const labels = new Map(categoryOptions(categories.data).map(({ value, label }) => [value, label]));
 
   return (
@@ -105,15 +119,12 @@ export default async function CataloguePage() {
         {classes.data.map((row) => (
           <details key={row.key} className={item}>
             <summary className={summary}>{row.name}: {row.fields.length} details, {row.documents.length} documents</summary>
-            <ActionForm action={saveRequirements} submitLabel={`Save ${row.name}`} variant="secondary" keepValues className="space-y-4 pt-4">
-              <input type="hidden" name="key" value={row.key} />
-              <fieldset disabled={!can("compliance:update")} className="space-y-4">
-                <p className="font-semibold">Details</p>
-                <CheckboxGroup legend={`Details for ${row.name}`} name="fields" selected={row.fields} options={Object.entries(FIELDS).map(([value, label]) => ({ value, label }))} />
-                <p className="font-semibold">Documents</p>
-                <CheckboxGroup legend={`Documents for ${row.name}`} name="documents" selected={row.documents} options={DOCUMENTS.map((value) => ({ value, label: words(value) }))} />
-              </fieldset>
-            </ActionForm>
+            {can("compliance:update") ? (
+              <ActionForm action={saveRequirements} submitLabel={`Save ${row.name}`} variant="secondary" keepValues className="space-y-4 pt-4">
+                <input type="hidden" name="key" value={row.key} />
+                {requirements(row)}
+              </ActionForm>
+            ) : <fieldset disabled className="space-y-4 pt-4">{requirements(row)}</fieldset>}
           </details>
         ))}
       </Panel>

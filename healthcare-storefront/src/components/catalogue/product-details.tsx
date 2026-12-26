@@ -8,7 +8,7 @@ function Nutrition({ nutrients, servingSize }: { nutrients: Product["nutrients"]
   const columns = ([["per100", "Per 100 g or ml"], ["perServing", "Per serving"]] as const).filter(([key]) => nutrients.some((row) => row[key]));
   return (
     <Panel title="Nutrition" intro={servingSize && `Serving size: ${servingSize}`}>
-      <div className="overflow-x-auto">
+      <div role="region" aria-label="Nutrition table" tabIndex={0} className="overflow-x-auto">
         <table className="w-full max-w-prose text-left">
           <caption className="sr-only">Nutrition facts</caption>
           <thead>
@@ -65,7 +65,7 @@ export function ProductDetails({ product, variant }: { product: Product; variant
       )}
       {details.storage && <Panel title="Storage"><Text>{details.storage}</Text></Panel>}
       <Panel title="Product information">
-        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[12rem_1fr]">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
           {facts.filter(([, value]) => value).map(([name, value]) => (
             <div key={name} className="sm:contents"><dt className="text-muted">{name}</dt><dd className="break-words">{value}</dd></div>
           ))}

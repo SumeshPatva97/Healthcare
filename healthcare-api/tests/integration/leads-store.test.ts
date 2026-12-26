@@ -109,7 +109,8 @@ describe("business applications", () => {
 
     await db.organisationDocument.create({ data: { organisationId: organisation.id, kind: "GST_CERTIFICATE", fileName: "gst.pdf", mimeType: "application/pdf", sizeBytes: 1, sha256: "a".repeat(64), storageKey: randomUUID() } });
     const admin = await h.createStaff({ role: "admin" });
-    expect((await admin.client.post(`/v1/admin/organisations/${answer.body.id}/approve`, {})).status).toBe(200);
+    const { version } = (await admin.client.get(`/v1/admin/organisations/${answer.body.id}`)).body;
+    expect((await admin.client.post(`/v1/admin/organisations/${answer.body.id}/approve`, { version })).status).toBe(200);
     const [won] = await leadsOf(customer.email);
     expect(won).toMatchObject({ status: "CONVERTED", waitingSince: null, organisationId: organisation.id });
     expect(won!.activities.map(({ type }) => type)).toEqual(["CREATED", "MESSAGE", "CONVERTED"]);

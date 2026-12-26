@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm, FormField, FormSelect } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
-import { NoAccess, PageTitle, Panel } from "@/components/ui/page-parts";
+import { NoAccess, PageTitle, Panel, Reveal } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
 import { categoryOptions } from "@/lib/categories";
 import { formatDateTime, formatPaise, formatRate, paiseText, timeText } from "@/lib/labels";
@@ -92,7 +92,7 @@ export default async function OffersPage() {
               <p className="flex flex-wrap items-center gap-3"><strong>{row.name}</strong> {saving(row)} {row.target ? row.target.name : "every product"} <OfferState offer={row} now={now} /></p>
               <p className="text-sm text-muted">{AUDIENCE[row.audience]}, {period(row)}</p>
               {can("pricing:update") && <details className="mt-2"><summary className={summary}>Change</summary>{discountForm(row)}</details>}
-              {can("pricing:delete") && <ActionForm action={deleteDiscount} submitLabel="Delete" variant="danger" className="mt-3"><input type="hidden" name="id" value={row.id} /></ActionForm>}
+              {can("pricing:delete") && <div className="mt-3"><Reveal title="Delete this discount"><ActionForm action={deleteDiscount} submitLabel="Delete" variant="danger"><input type="hidden" name="id" value={row.id} /></ActionForm></Reveal></div>}
             </li>
           ))}
         </ul>

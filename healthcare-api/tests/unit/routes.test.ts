@@ -1,7 +1,8 @@
-import express from "express";
+import express, { type Request } from "express";
 import { readFileSync } from "node:fs";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import { createAnswerMemory } from "../../src/lib/answer-memory.js";
 import { allRoutes } from "../../src/http/app.js";
 import { errorHandler } from "../../src/http/error-handler.js";
 import { z } from "../../src/http/openapi.js";
@@ -30,6 +31,29 @@ describe("route access", () => {
   it("limits own-account access to the login area", () => {
     expect(() => buildRouter([route({ path: "/v1/admin/orders", access: { kind: "staff-self" } })])).toThrow(/staff permission/);
     expect(() => buildRouter([route({ access: { kind: "staff", permission: "orders:read" } })])).toThrow(/outside/);
+  });
+
+  it("remembers only what anyone may read", () => {
+    expect(() => buildRouter([route({ remember: true, access: { kind: "shopper" } })])).toThrow(/remembered/);
+    expect(() => buildRouter([route({ remember: true, method: "post" })])).toThrow(/remembered/);
+  });
+
+  it("gives a remembered answer to visitors, and never to or from someone who is logged in", async () => {
+    let asked = 0;
+    const list = route({
+      path: "/v1/store/things", access: { kind: "visitor" }, remember: true, query: z.object({ page: z.coerce.number().default(1) }),
+      responses: { 200: { description: "ok", schema: z.object({ asked: z.number(), business: z.boolean() }) } },
+      handler: ({ customer }: { customer: object | null }) => ({ asked: ++asked, business: customer !== null }),
+    } as unknown as Partial<RouteDefinition>);
+    const guard = { meta: () => ({ requestId: "1", ip: null, userAgent: null }), authorise: async (req: Request) => ({ customer: req.get("x-business") ? {} : null }), verify: () => ({}) };
+    const app = express().use(buildRouter([list], guard, createAnswerMemory({ seconds: 10, most: 10 })));
+    const ask = async (query = "", headers = {}) => (await request(app).get(`/v1/store/things${query}`).set(headers)).body;
+    expect(await ask("", { "x-business": "1" })).toEqual({ asked: 1, business: true });
+    expect(await ask()).toEqual({ asked: 2, business: false });
+    // The same question, whatever else is in the address.
+    expect(await ask("?page=1&other=x")).toEqual({ asked: 2, business: false });
+    expect(await ask("", { "x-business": "1" })).toEqual({ asked: 3, business: true });
+    expect(await ask("?page=2")).toEqual({ asked: 4, business: false });
   });
 
   it("removes fields that the response does not declare", async () => {

@@ -281,6 +281,7 @@ it("calls a reminder overdue only after its time", () => {
 });
 
 it("switches leads from newsletter sign-ups on and off", async () => {
+  session.permissions = ["settings:read", "settings:update"];
   api.GET.mockResolvedValue(ok({ stock: {}, business: {}, checkout: {}, leads: { fromNewsletter: true } }));
   render(await SettingsPage());
   const tick = screen.getByLabelText(/newsletter sign-up/);

@@ -1,3 +1,4 @@
+import { AppError } from "../../lib/errors.js";
 import type { PaymentMessage } from "../../lib/payments.js";
 import type { Services } from "../../lib/services.js";
 import { busyTransaction } from "../../lib/transactions.js";
@@ -8,6 +9,8 @@ import { lockOrder, needAttention, recordPayment } from "../orders/lifecycle.js"
 export async function receiveMessage({ db, payments, logger }: Pick<Services, "db" | "payments" | "logger">, message: PaymentMessage): Promise<void> {
   const { name: provider } = payments;
   await busyTransaction(db, async (tx) => {
+    // Counted before the refund is looked up, so one that is saved in between is found.
+    const beingSent = message.type === "REFUND_FAILED" ? await tx.refund.count({ where: { status: "APPROVED", method: "ORIGINAL", attempts: { gt: 0 }, nextAttemptAt: { not: null } } }) : 0;
     const payment = message.providerOrderId
       ? await tx.payment.findUnique({ where: { providerOrderId: message.providerOrderId } })
       : message.providerRefundId
@@ -19,6 +22,8 @@ export async function receiveMessage({ db, payments, logger }: Pick<Services, "d
       skipDuplicates: true,
     });
     if (!saved.count) return;
+    // It may be about a refund whose ID is not saved yet. The error makes the provider send the message again.
+    if (!payment && beingSent) throw new AppError("CONFLICT", "This refund is not known yet. Send the message again later.");
 
     let outcome = "Nothing to do";
     if (!order) {
@@ -35,8 +40,8 @@ export async function receiveMessage({ db, payments, logger }: Pick<Services, "d
       if (reopened.count) {
         await needAttention(tx, order, "The bank did not accept a refund to the original payment. The buyer was asked for a UPI ID or bank account. Pay it under Refunds.");
         await notify(tx, { template: "refund.details_needed", about: { order: order.publicId }, key: message.eventId, to: { email: order.email } });
+        outcome = "Refund opened again";
       }
-      outcome = "Refund opened again";
     }
     await tx.paymentEvent.updateMany({ where: { provider, eventId: message.eventId }, data: { outcome } });
   });

@@ -69,6 +69,25 @@ describe("CheckoutForm", () => {
     await waitFor(() => expect(sentOrder()).toMatchObject({ expectedTotalPaise: 550_00, idempotencyKey: "key-1" }));
   });
 
+  it("explains an empty cart, for example after the login has ended, and keeps the form", async () => {
+    const empty = previewWith(0);
+    respond(refusal(409, { code: "CONFLICT", message: "Your cart is empty." }), { ...empty, cart: { ...empty.cart, lines: [], ready: false } });
+    render(<CheckoutForm {...customer} />);
+    await userEvent.type(screen.getByLabelText(/Note for us/), "Ring twice");
+    await place();
+    expect(await screen.findByText(/you have been logged out/)).toBeInTheDocument();
+    expect(screen.queryByText(/The total is now/)).toBeNull();
+    expect(screen.getByLabelText(/Note for us/)).toHaveValue("Ring twice");
+  });
+
+  it("moves to the ways to pay when the chosen one is refused", async () => {
+    respond(refusal(400, { code: "VALIDATION_FAILED", message: "Check this.", fields: [{ path: "paymentMethod", message: "Choose another way to pay." }] }));
+    render(<CheckoutForm {...customer} />);
+    await place();
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Pay online/ })).toHaveFocus());
+    expect(screen.getByRole("group", { name: "How do you want to pay?" })).toHaveAccessibleDescription("Choose another way to pay.");
+  });
+
   it("only recalculates with Update total, and gives the reason when a way to pay is not allowed", async () => {
     respond({}, { ...previewWith(2500_00, "Cash on delivery is available up to ₹2,000."), delivery: { status: "NOT_DELIVERABLE", minDays: null, maxDays: null } });
     render(<CheckoutForm {...customer} />);

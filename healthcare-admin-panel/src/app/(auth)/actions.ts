@@ -1,10 +1,13 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { encode } from "uqr";
 import { submit, textFrom, type FormState } from "@/lib/api/form";
 import { api } from "@/lib/api/server";
 import { pathForStage, type Session } from "@/lib/session";
+
+const OWN_COOKIE = /^(?:__Host-)?healtheasy_staff(?:_csrf)?$/;
 
 export async function logIn(_state: FormState, form: FormData): Promise<FormState> {
   let stage: Session["stage"] | undefined;
@@ -28,7 +31,10 @@ export async function enterCode(_state: FormState, form: FormData): Promise<Form
 }
 
 export async function logOut(): Promise<void> {
-  await api.POST("/v1/admin/auth/logout");
+  await api.POST("/v1/admin/auth/logout").catch(() => null);
+  // The API removes the cookies only from a login that still works. Changing them also makes the browser forget the pages shown before.
+  const jar = await cookies();
+  for (const { name } of jar.getAll()) if (OWN_COOKIE.test(name)) jar.set(name, "", { path: "/", maxAge: 0, httpOnly: true, sameSite: "lax", secure: name.startsWith("__Host-") });
   redirect("/login");
 }
 

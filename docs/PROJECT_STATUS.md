@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-26. Current phase: **7, Reports, exports and audit viewer**, approved by the owner on 2026-12-26. Next: Phase 8.
+Updated 2026-12-26. Current phase: **8, Hardening**, approved by the owner on 2026-12-26. Next: Phase 9, Launch.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -76,15 +76,14 @@ The owner approved Phase 3 on 2026-12-25.
 | P4-09 | Sitemap, robots file, canonical addresses and structured data | Tested | Component tests, browser journey |
 | P4-10 | Speed with 100 people browsing | Tested on the development computer | Catalogue API, 300 products: 95% of requests within 160 ms when each person opens a page every second |
 
-Without any pause between requests, 100 at a time take about 1.2 seconds each on the development computer. Speed is measured again on the real server in Phase 8.
+Without any pause between requests, 100 at a time take about 1.2 seconds each on the development computer. Phase 8 made this much faster. Measure again on the real server before launch.
 
 Known gaps, to be closed in later phases:
 
 | Gap | Planned for |
 |---|---|
 | The terms and privacy policy have pages, but no final text. Until they are published, consent is saved as version `draft-1`. | Owner and adviser, before launch |
-| Page loading speed on phones (LCP) has not been measured. | Phase 8 |
-| Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
+| Browser journeys were run with scripts by hand and are not part of the automated checks. | After launch |
 
 ## Phase 5: Checkout, payments and fulfilment
 
@@ -109,7 +108,7 @@ Known gaps:
 | Payments, courier, email and SMS use test versions. The adapters for the real providers are written when the accounts are open. | Before launch |
 | The browser cannot show the payment window of a real provider yet. | With the Razorpay account |
 | An order cannot be sent in parts. | When needed (A-044) |
-| Printing was checked on screen, not on paper. | Phase 8 |
+| Printing was checked on screen, not on paper. | Before launch, on the real printer |
 
 ## Phase 6: Leads and CRM
 
@@ -150,14 +149,35 @@ Known gaps:
 | Reports about employees, campaigns, conversion and customers. | Release 2 |
 | Products exported to a file do not hold images, documents or attributes. | When needed |
 
+The owner approved Phase 7 on 2026-12-26.
+
+## Phase 8: Hardening
+
+The [test report](TEST_REPORT.md) has the evidence for every Release 1 criterion.
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P8-01 | Full journeys in a browser | Tested; providers Mocked | Guest, customer, business, staff, phone, keyboard |
+| P8-02 | Security review and fixes | Tested | No open critical, high or medium problem that is not listed for the owner |
+| P8-03 | Load test | Tested on the development computer | 95% of answers within 26 ms for 100 people; the limit is 300 ms |
+| P8-04 | Accessibility review | Tested | Scan of all pages without a violation. No screen reader test yet |
+| P8-05 | Speed on a phone | Tested with sample photos | Main content within 1.5 seconds; the limit is 2.5 |
+| P8-06 | Restore from a backup | Tested on the development computer | 99 tables identical |
+| P8-07 | Dependency review | Tested | No known vulnerability; all checks also pass on Node.js 26 |
+| P8-08 | [Launch checklist](LAUNCH_CHECKLIST.md) | Implemented | For the owner and the developer |
+
+Known gaps are listed at the end of the test report. Fixes from the legal adviser wait for the adviser's answer.
+
 ## Later phases
 
-Phases 8 and 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phase 9 is set out in the [development plan](DEVELOPMENT_PLAN.md). Its tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 
 | Item | Needed for |
 |---|---|
+| Limit for discounts with a fixed amount: today a discount larger than the price sells for 1 paisa | Before the first discount |
+| Hindi: when, and whether the texts should be prepared for it now | Planning |
 | Licence status (GST, FSSAI, AYUSH-related) | Launch |
 | Target launch month | Dated schedule |
 | Company details, dispatch state and bank account (admin panel, Settings) | The first dispatch |

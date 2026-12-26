@@ -17,9 +17,12 @@ async function previewOf(form: FormData): Promise<CheckoutPreview | undefined> {
   return (await api.POST("/v1/store/checkout/preview", { body }).catch(() => null))?.data;
 }
 
+const EMPTY_CART = "Your cart is empty now. You may have placed this order already, or you have been logged out. Open your cart in another tab to check. What you typed stays here.";
+
 export async function placeOrder(_state: CheckoutState, form: FormData): Promise<CheckoutState> {
   if (textFrom(form, "intent") === "update") {
     const preview = await previewOf(form);
+    if (preview && !preview.cart.lines.length) return { message: EMPTY_CART, values: typedValues(form) };
     return { ok: Boolean(preview), message: preview ? "Total updated." : "The total could not be updated. Please try again.", values: typedValues(form), preview };
   }
 
@@ -52,6 +55,8 @@ export async function placeOrder(_state: CheckoutState, form: FormData): Promise
   // An address without its own number uses the main one, where the mistake is shown already.
   for (const kind of ["shipping", "billing"]) if (!textFrom(form, `${kind}.phone`).trim()) delete state.fields?.[`${kind}.phone`];
   const preview = await previewOf(form);
+  // The amounts on the page stay, because an empty cart has no order to show.
+  if (preview && !preview.cart.lines.length) return { ...state, message: EMPTY_CART };
   const total = preview?.cart.totals.totalPaise;
   if (total === undefined || total === expectedTotalPaise) return { ...state, preview };
   return { ...state, preview, message: `The total is now ${formatPaise(total)}, because a price or offer has changed. Check it, then place the order again.` };

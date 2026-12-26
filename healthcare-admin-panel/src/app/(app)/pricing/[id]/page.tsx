@@ -38,7 +38,7 @@ export default async function PriceListPage({ params, searchParams }: PageProps<
                 <input type="hidden" name="id" value={list.id} />
                 <input type="hidden" name="variantId" value={row.variantId} />
                 <RowsField
-                  name="breaks" legend={`Prices for ${row.sku}`} addLabel="Add a quantity price" max={10}
+                  key={JSON.stringify(row.breaks)} name="breaks" legend={`Prices for ${row.sku}`} addLabel="Add a quantity price" max={10}
                   rows={row.breaks.length ? row.breaks.map((item) => ({ minQuantity: String(item.minQuantity), pricePaise: paiseText(item.pricePaise) })) : [{ minQuantity: "1", pricePaise: "" }]}
                   columns={[{ key: "minQuantity", label: "From quantity", type: "number" }, { key: "pricePaise", label: "Price for one, in rupees", inputMode: "decimal" }]}
                 />

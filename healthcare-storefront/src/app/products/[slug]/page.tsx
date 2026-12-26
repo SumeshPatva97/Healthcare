@@ -69,7 +69,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     <div className="space-y-10">
       <div className="space-y-4">
         <Breadcrumbs crumbs={crumbs} />
-        <div className="grid items-start gap-8 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
           <Gallery images={images} />
           <div className="space-y-5">
             <div className="space-y-2">

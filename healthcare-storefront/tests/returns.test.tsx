@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addPhoto, removePhoto } from "@/app/orders/[id]/return/actions";
+import { addPhoto, removePhoto, sendReturn } from "@/app/orders/[id]/return/actions";
 import { PhotoField } from "@/app/orders/[id]/return/photo-field";
 import { ReturnForm } from "@/app/orders/[id]/return/return-form";
 import { ActionForm } from "@/components/ui/action-form";
@@ -78,6 +78,14 @@ describe("ReturnForm", () => {
     render(<ReturnForm order={{ ...order, paymentMethod: "COD" }} returns={[]} accessKey="secret" />);
     expect(screen.getByLabelText("UPI ID")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Back to order/ })).toHaveAttribute("href", "/orders/order-1?key=secret");
+  });
+
+  it("moves to the units when none were entered", async () => {
+    vi.mocked(sendReturn).mockResolvedValue({ message: "Enter how many units you want to return.", fields: { items: "Enter how many units you want to return." }, values: {} });
+    render(<ReturnForm order={order} returns={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send return request" }));
+    await waitFor(() => expect(screen.getByLabelText("Whey, 1 kg")).toHaveFocus());
+    expect(screen.getByRole("group", { name: "Units to return" })).toHaveAccessibleDescription("Enter how many units you want to return.");
   });
 
   it("has no form when nothing can be returned", () => {

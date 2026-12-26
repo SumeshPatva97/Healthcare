@@ -17,7 +17,7 @@ type Holder = { id: string; key?: string };
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[12rem_1fr]">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[12rem_minmax(0,1fr)]">
       {rows.filter(([, value]) => value).map(([name, value]) => <div key={name} className="sm:contents"><dt className="text-muted">{name}</dt><dd className="font-semibold break-words">{value}</dd></div>)}
     </dl>
   );
@@ -191,7 +191,7 @@ export function OrderDetails({ order, returns, accessKey }: { order: StoreOrder;
       <Progress order={order} />
       <Items order={order} />
       <Panel title="Addresses">
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div><h3 className="mb-1 text-muted">Delivery</h3><PostalAddress address={order.shipping} /></div>
           <div><h3 className="mb-1 text-muted">Billing</h3><PostalAddress address={order.billing} /></div>
         </div>

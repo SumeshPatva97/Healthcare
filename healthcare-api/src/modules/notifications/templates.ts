@@ -1,4 +1,4 @@
-/** Every message the system sends about orders, quotes, complaints and leads. The texts are added below each key. */
+/** Every message the system sends, except login links and codes, which are never stored. The texts are added below each key. */
 export const TEMPLATE_KEYS = [
   "order.confirmed",
   "order.awaiting_transfer",
@@ -18,6 +18,13 @@ export const TEMPLATE_KEYS = [
   "grievance.received",
   "grievance.reply",
   "grievance.resolved",
+  "business.approved",
+  "business.rejected",
+  "business.suspended",
+  "business.closed",
+  "business.information",
+  "privacy.completed",
+  "privacy.rejected",
   // To the team, at the business email address in Settings.
   "staff.attention",
   "staff.new_quote",
@@ -34,7 +41,7 @@ export type Channel = "EMAIL" | "SMS";
 /** Values that a text may use, with the explanation staff see. */
 export const PLACEHOLDERS = {
   number: "Number of the order, quote or complaint",
-  name: "Name of the buyer or lead",
+  name: "Name of the buyer, business or lead",
   total: "Order total",
   amount: "Amount of the refund",
   link: "Link to the page about it",
@@ -53,6 +60,7 @@ export type Values = Partial<Record<Placeholder, string>>;
 type Template = { label: string; placeholders: Placeholder[]; email: { subject: string; body: string }; sms?: string };
 
 const ORDER: Placeholder[] = ["number", "name", "total", "link"];
+const BUSINESS: Placeholder[] = ["name", "reason", "link"];
 
 // Anyone can type someone else's email in the store, so texts sent before that person has confirmed
 // anything do not repeat what was typed. Links are too long for one SMS.
@@ -203,6 +211,41 @@ export const TEMPLATES: Record<TemplateKey, Template> = {
       subject: "Your complaint {{number}} is settled",
       body: "Hello,\n\nWe have settled your complaint {{number}}. Read our answer here:\n{{link}}\n\nIf you do not agree, reply on that page and we will open it again.",
     },
+  },
+  "business.approved": {
+    label: "Business approved",
+    placeholders: BUSINESS,
+    email: { subject: "Your business account is approved", body: "Hello,\n\n{{name}} is approved. Log in to see business prices:\n{{link}}\n\nMessage from our team: {{reason}}" },
+  },
+  "business.rejected": {
+    label: "Business application rejected",
+    placeholders: BUSINESS,
+    email: { subject: "About your business application", body: "Hello,\n\nWe could not approve the application of {{name}}.\n\nMessage from our team: {{reason}}\n\n{{link}}" },
+  },
+  "business.suspended": {
+    label: "Business suspended",
+    placeholders: BUSINESS,
+    email: { subject: "Your business account is suspended", body: "Hello,\n\nThe account of {{name}} is suspended, and business prices are not available for now.\n\nMessage from our team: {{reason}}\n\n{{link}}" },
+  },
+  "business.closed": {
+    label: "Business account closed",
+    placeholders: BUSINESS,
+    email: { subject: "Your business account is closed", body: "Hello,\n\nThe business account of {{name}} is closed.\n\nMessage from our team: {{reason}}\n\nYou can still see your orders and invoices:\n{{link}}" },
+  },
+  "business.information": {
+    label: "More information about a business needed",
+    placeholders: BUSINESS,
+    email: { subject: "We need more information about your business", body: "Hello,\n\nBefore we can approve {{name}}, we need a little more information.\n\nMessage from our team: {{reason}}\n\nAnswer here:\n{{link}}" },
+  },
+  "privacy.completed": {
+    label: "Data request completed",
+    placeholders: ["reason"],
+    email: { subject: "About your data request", body: "Hello,\n\nYour data request is completed.\n\n{{reason}}" },
+  },
+  "privacy.rejected": {
+    label: "Data request closed without the change",
+    placeholders: ["reason"],
+    email: { subject: "About your data request", body: "Hello,\n\nYour data request is closed without the change you asked for.\n\n{{reason}}" },
   },
   "staff.attention": {
     label: "To the team: order needs attention",

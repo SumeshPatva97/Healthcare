@@ -8,18 +8,19 @@ const variants = {
 
 export type ButtonVariant = keyof typeof variants;
 export const buttonClass = (variant: ButtonVariant) =>
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${variants[variant]}`;
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   loading?: boolean;
 };
 
-export function Button({ variant = "primary", loading = false, disabled, className = "", type = "button", ...props }: ButtonProps) {
+export function Button({ variant = "primary", loading = false, onClick, className = "", type = "button", ...props }: ButtonProps) {
   return (
     <button
       type={type}
-      disabled={disabled || loading}
+      onClick={loading ? undefined : onClick}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       className={`${buttonClass(variant)} ${className}`}
       {...props}

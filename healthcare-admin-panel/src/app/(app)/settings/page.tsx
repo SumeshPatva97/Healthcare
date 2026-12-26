@@ -6,6 +6,7 @@ import type { components } from "@/lib/api/schema";
 import { api, load } from "@/lib/api/server";
 import { GST_STATES } from "@/lib/gst-states";
 import { paiseText } from "@/lib/labels";
+import { requireSession } from "@/lib/session";
 import { saveBusinessSettings, saveCheckoutSettings, saveLeadSettings, saveStockSettings } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -19,6 +20,7 @@ function Rupees({ label, name, hint, checkout }: { label: string; name: Extract<
 }
 
 export default async function SettingsPage() {
+  const mayChange = (await requireSession()).permissions.includes("settings:update");
   const settings = await load(api.GET("/v1/admin/settings"));
   if (!settings) return <NoAccess />;
   const { stock, business, checkout, leads } = settings;
@@ -36,6 +38,8 @@ export default async function SettingsPage() {
           <strong className="text-warning">No order can be dispatched yet.</strong> Every invoice needs these company details, which are still missing: {missing.join(", ")}.
         </p>
       )}
+      {!mayChange && <p className="text-muted">You can look at the settings, but not change them.</p>}
+      <fieldset disabled={!mayChange} className="min-w-0 space-y-6">
       <Panel title="Company">
         <ActionForm action={saveBusinessSettings} submitLabel="Save company details" variant="secondary">
           <h3 className={heading}>Printed on invoices</h3>
@@ -100,6 +104,7 @@ export default async function SettingsPage() {
           <Tick name="leads.fromNewsletter" label="Create a lead for every newsletter sign-up" hint="Off: people who only want the newsletter stay on the newsletter list." defaultChecked={leads.fromNewsletter} />
         </ActionForm>
       </Panel>
+      </fieldset>
     </div>
   );
 }

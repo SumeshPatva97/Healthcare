@@ -20,7 +20,15 @@ export async function assertNotBlocked(db: Transaction, key: string): Promise<vo
   }
 }
 
-/** Returns the number of recent failures. The row lock makes simultaneous attempts count one by one. */
+/** Call this first in the transaction of an attempt. The row lock makes attempts sent at the same moment wait for each other. */
+export async function startAttempt(tx: Transaction, key: string): Promise<void> {
+  await tx.$executeRaw`
+    INSERT INTO login_throttles (key_hash, failures, updated_at) VALUES (${sha256(key)}, 0, ${new Date()})
+    ON DUPLICATE KEY UPDATE failures = failures`;
+  await assertNotBlocked(tx, key);
+}
+
+/** Returns the number of recent failures. */
 export async function recordFailure(tx: Transaction, key: string): Promise<number> {
   const keyHash = sha256(key);
   const now = new Date();

@@ -104,7 +104,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             const theirs = fromPerson(activity);
             return (
               <li key={activity.id} className={theirs ? "rounded-xl border-2 border-accent p-4" : "border-l-2 border-line pl-4"}>
-                <p className="flex flex-wrap items-center gap-2 font-semibold break-words">
+                <p className="flex flex-wrap items-center gap-2 font-semibold wrap-anywhere">
                   {happened(activity)}
                   {theirs && <Badge tone="herbal">From the person</Badge>}
                 </p>

@@ -3,11 +3,14 @@ import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../lib/errors.js";
+import { sha256 } from "../../lib/crypto.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import type { Action } from "../access/catalogue.js";
 import { assignedScope, findAssignee, type StaffPrincipal } from "../access/staff-principal.js";
 import { writeAudit } from "../audit/audit.js";
 import { convertApplicant } from "../leads/leads.js";
+import { notify } from "../notifications/notify.js";
+import type { TemplateKey } from "../notifications/templates.js";
 import { createDocumentLinks, documentLinkQuery, documentLinkView } from "../documents/links.js";
 
 const STATUSES = ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "REJECTED", "SUSPENDED"] as const;
@@ -28,6 +31,8 @@ const detailView = summaryView
   .extend({
     contactName: z.string(),
     contactPhone: z.string(),
+    /** Changes with everything an approver has to check. */
+    version: z.string(),
     /** Empty means the default wholesale list. */
     priceListId: publicId.nullable(),
     documents: z.array(z.object({ id: publicId, kind: z.string(), fileName: z.string(), mimeType: z.string(), sizeBytes: z.number(), createdAt: dateTime })),
@@ -55,34 +60,37 @@ const toSummary = (row: Pick<Row, "publicId" | "legalName" | "gstin" | "business
   submittedAt: row.submittedAt.toISOString(),
 });
 
+const versionOf = ({ legalName, gstin, businessType, contactName, contactPhone, documents }: Row) =>
+  sha256(JSON.stringify([legalName, gstin, businessType, contactName, contactPhone, documents.map(({ publicId: id }) => id)])).slice(0, 16);
+
 const toDetail = (row: Row) => ({
   ...toSummary(row),
   contactName: row.contactName,
   contactPhone: row.contactPhone,
+  version: versionOf(row),
   priceListId: row.priceList?.publicId ?? null,
   documents: row.documents.map((item) => ({ ...item, id: item.publicId, createdAt: item.createdAt.toISOString() })),
   members: row.members.map(({ customer, role, status }) => ({ ...customer, role, status })),
   reviews: row.reviews.map((item) => ({ ...item, by: item.staff.name, createdAt: item.createdAt.toISOString() })),
 });
 
-/** Which decisions are possible from each status, and what the applicant is told. */
-type Decision = { path: string; permission: `organisations:${Action}`; summary: string; from: Status[]; to: Status; needsNote: boolean; subject: string; message: string };
+/** Which decisions are possible from each status, and which message the owner gets. */
+type Decision = { path: string; permission: `organisations:${Action}`; summary: string; from: Status[]; to: Status; needsNote: boolean; template: TemplateKey };
 const DECISIONS: Decision[] = [
   {
-    path: "approve", permission: "organisations:approve", summary: "Approve a business", from: ["SUBMITTED", "INFO_REQUESTED", "SUSPENDED"], to: "APPROVED", needsNote: false,
-    subject: "Your business account is approved", message: "Your business account is approved. Log in to see business prices.",
+    path: "approve", permission: "organisations:approve", summary: "Approve a business", from: ["SUBMITTED", "INFO_REQUESTED", "SUSPENDED"], to: "APPROVED", needsNote: false, template: "business.approved",
   },
   {
-    path: "reject", permission: "organisations:approve", summary: "Reject an application", from: ["SUBMITTED", "INFO_REQUESTED"], to: "REJECTED", needsNote: true,
-    subject: "About your business application", message: "We could not approve your business application.",
+    path: "reject", permission: "organisations:approve", summary: "Reject an application", from: ["SUBMITTED", "INFO_REQUESTED"], to: "REJECTED", needsNote: true, template: "business.rejected",
   },
   {
-    path: "suspend", permission: "organisations:approve", summary: "Suspend a business. Business prices stop at once.", from: ["APPROVED"], to: "SUSPENDED", needsNote: true,
-    subject: "Your business account is suspended", message: "Your business account is suspended, and business prices are not available for now.",
+    path: "close", permission: "organisations:approve", summary: "Close a suspended business for good. Its orders and invoices stay.", from: ["SUSPENDED"], to: "REJECTED", needsNote: true, template: "business.closed",
   },
   {
-    path: "request-information", permission: "organisations:update", summary: "Ask the applicant for more information", from: ["SUBMITTED"], to: "INFO_REQUESTED", needsNote: true,
-    subject: "We need more information about your business", message: "We need a little more information before we can approve your business account.",
+    path: "suspend", permission: "organisations:approve", summary: "Suspend a business. Business prices stop at once.", from: ["APPROVED"], to: "SUSPENDED", needsNote: true, template: "business.suspended",
+  },
+  {
+    path: "request-information", permission: "organisations:update", summary: "Ask the applicant for more information", from: ["SUBMITTED"], to: "INFO_REQUESTED", needsNote: true, template: "business.information",
   },
 ];
 
@@ -95,14 +103,14 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
   const documentParams = z.object({ id: publicId, documentId: publicId });
   const links = createDocumentLinks(services);
 
-  const decide = ({ path, permission, summary, from, to, needsNote, subject, message }: Decision) =>
+  const decide = ({ path, permission, summary, from, to, needsNote, template }: Decision) =>
     defineRoute({
       method: "post",
       path: `/v1/admin/organisations/{id}/${path}`,
       summary,
       access: { kind: "staff", permission },
       params: idParams,
-      body: z.object({ note: needsNote ? text(1000) : text(1000).optional() }),
+      body: z.object({ note: needsNote ? text(1000) : text(1000).optional(), ...(to === "APPROVED" && { version: z.string().max(40) }) }),
       responses: { 200: { description: "Saved", schema: detailView } },
       async handler({ staff, params, body, meta }) {
         const row = await services.db
@@ -111,23 +119,26 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
             await tx.$queryRaw`SELECT id FROM organisations WHERE public_id = ${params.id} FOR UPDATE`;
             const before = await find(tx, staff, params.id);
             if (!from.includes(before.status)) throw new AppError("CONFLICT", "This cannot be done from the business's current status. Refresh the page.");
+            if (to === "APPROVED" && body.version !== versionOf(before)) throw new AppError("CONFLICT", "The applicant has changed something since you opened this page. Refresh it and check again.");
             if (to === "APPROVED" && !before.documents.some(({ kind }) => kind === "GST_CERTIFICATE")) {
               throw new AppError("CONFLICT", "A GST certificate is needed before approval.");
             }
             // The status is checked again in the update, so two simultaneous decisions cannot both win.
             const saved = await tx.organisation.updateMany({
               where: { id: before.id, status: before.status },
-              data: { status: to, ...(to === "APPROVED" && { approvedGstin: before.gstin }) },
+              data: { status: to, ...(to === "APPROVED" && { approvedGstin: before.gstin }), ...(to === "REJECTED" && { approvedGstin: null }) },
             });
             if (saved.count !== 1) throw new AppError("CONFLICT", "Someone else has just changed this business. Refresh the page.");
             if (to === "APPROVED") await convertApplicant(tx, before.id, staff.id);
-            await tx.organisationReview.create({ data: { organisationId: before.id, staffId: staff.id, status: to, note: body.note ?? null } });
+            const review = await tx.organisationReview.create({ data: { organisationId: before.id, staffId: staff.id, status: to, note: body.note ?? null } });
             await writeAudit(tx, meta, {
               actor: { type: "STAFF", id: staff.publicId },
               action: `organisation.${to.toLowerCase()}`,
               entity: { type: "organisation", id: before.publicId },
               changes: { status: { from: before.status, to }, note: body.note },
             });
+            const owner = before.members.find(({ role }) => role === "OWNER")?.customer.email;
+            await notify(tx, { template, about: { business: before.publicId }, to: { email: owner }, key: String(review.id) });
             return find(tx, staff, params.id);
           })
           .catch((error: unknown) => {
@@ -136,13 +147,6 @@ export function organisationAdminRoutes(services: Services): RouteDefinition[] {
             }
             throw error;
           });
-        const owner = row.members.find(({ role }) => role === "OWNER")?.customer.email;
-        if (owner) {
-          const note = body.note ? `\n\nMessage from our team:\n${body.note}` : "";
-          services.background(() =>
-            services.messenger.email({ to: owner, subject, text: `${message}${note}\n\n${services.config.storefrontOrigin}/account/business` }),
-          );
-        }
         return toDetail(row);
       },
     });

@@ -128,9 +128,9 @@ export function staffAuthRoutes(services: Services): RouteDefinition[] {
       responses: { 202: { description: "The same answer whether or not the account exists" } },
       handler({ body, meta }) {
         services.background(async () => {
-          const { db, messenger, config } = services;
+          const { db, messenger, config, rateLimiter } = services;
           const person = await db.staffUser.findFirst({ where: { email: body.email, status: "ACTIVE" } });
-          if (!person) return;
+          if (!person || !(await rateLimiter.allow(`staff-password-reset:${person.id}`, 5, 3600))) return;
           const token = await db.$transaction(async (tx) => {
             await writeAudit(tx, meta, { actor: { type: "ANONYMOUS" }, action: "staff.password_reset_requested", entity: { type: "staff", id: person.publicId } });
             return issueLink(tx, "staff", person.id, "password-reset");

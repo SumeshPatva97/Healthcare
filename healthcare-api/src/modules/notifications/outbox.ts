@@ -66,6 +66,14 @@ export async function sendOutbox(services: Sender, only: Prisma.NotificationOutb
 
 /** Messages hold an address or phone number, so finished ones are not kept for long. */
 export async function cleanOutbox(db: Database): Promise<number> {
-  const { count } = await db.notificationOutbox.deleteMany({ where: { status: { in: ["SENT", "SKIPPED"] }, createdAt: { lt: addDays(new Date(), -90) } } });
+  const { count } = await db.notificationOutbox.deleteMany({
+    where: {
+      OR: [
+        { status: { not: "PENDING" }, createdAt: { lt: addDays(new Date(), -90) } },
+        // The person may have asked us to delete exactly this address.
+        { status: { in: ["SENT", "SKIPPED"] }, template: { startsWith: "privacy." } },
+      ],
+    },
+  });
   return count;
 }

@@ -161,6 +161,14 @@ Approved when the owner asked for Phase 1 to start.
 | A-065 | Exports | Files are made at once, as CSV or Excel, with up to 20,000 rows and 60 files an hour for each employee. There is no queue for exports, so `export_jobs` is not needed. | Simple, and enough for the expected size. Longer periods are exported in parts. |
 | A-066 | Audit | Only a Superadmin sees the internet address and browser of a Superadmin, and changes to a Superadmin's account. The audit log shows employees by name and customers by ID. | Protected rule 2 of the permission matrix. |
 | A-067 | Privacy | Staff make a file with everything a person gave us or that belongs to them, and send it to the confirmed address. Notes by staff are not in it. | Completes the answer to a request for a copy (DPDP). |
+| A-068 | Speed | Public catalogue and content answers are kept in the memory of each API process for 10 seconds, only for visitors who are not logged in. A change to a price or page can therefore take 10 seconds to appear in the store. Cart and checkout always read the current price and stock. | 100 people browsing: 95% of answers within 26 ms instead of 479 ms. |
+| A-069 | Messages | Decisions about a business and answers to data requests are saved in the outbox with the decision, and tried again when sending fails. Codes, confirmation and reset links and invitations are still sent at once and not kept, because they are secret and short-lived. People ask for a new one. Refines A-052. | No decision is lost without a message, and no secret is stored as text. |
+| A-070 | Businesses | An approver approves exactly what the page showed. If the application changed meanwhile, the approval is refused. | Nobody can swap a document at the last moment. |
+| A-071 | Businesses | A suspended business can be closed for good. Its GSTIN becomes free, and its owner can then ask for deletion. The business record stays only if it has orders, without documents or contact. | Before, such an owner could never be deleted. |
+| A-072 | Security | Changing the bank account for transfers needs a new two-factor code. | A stolen session must not redirect customers' money. |
+| A-073 | Privacy | Ended logins, used codes and unconfirmed newsletter sign-ups are deleted after 30 days, failed messages after 90 days. | Nothing personal is kept without a reason. |
+| A-074 | Payments | A payment that arrives after its order expired is also refunded when the coupon was used up meanwhile. Refines A-049. | The coupon limit holds. |
+| A-075 | Orders | The email about a cancellation by the buyer has a fixed reason. An unconfirmed guest gets none. | Strangers could otherwise send their own text from our address. |
 
 ## Open questions
 
@@ -184,5 +192,5 @@ Approved when the owner asked for Phase 1 to start.
 | R-003 | Regulatory classification, labelling and claims need review by a qualified adviser before launch. | Open |
 | R-004 | Licence status is unconfirmed. Development can proceed, but the store must not go live without the required licences. | Open |
 | R-005 | SMS sender ID and templates, and the payment provider account, need external approval that can take time. | Open |
-| R-006 | Node.js 22.12 is an older release and blocks newer tool versions. Update to the current LTS before launch. | Open |
+| R-006 | Node.js 22.12 is an older release and blocks newer tool versions. Everything passes on the current LTS 26.15.1, and the automatic checks use it. The development computer still has 22.12: install 26 there too. | Open |
 | R-007 | This computer has 8 GB of memory. Local containers are limited, and builds run one at a time. | Open |

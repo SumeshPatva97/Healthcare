@@ -24,7 +24,7 @@ export function ComplaintView({ complaint, accessKey, justSent }: ComplaintViewP
       )}
       <Panel title={complaint.subject} intro={`About: ${COMPLAINT_CATEGORIES[complaint.category]}`}>
         <div className="space-y-2">
-          {order && <p>Order <TextLink href={`/account/orders/${order.id}`}>{order.number}</TextLink></p>}
+          {order && <p>Order {accessKey ? order.number : <TextLink href={`/account/orders/${order.id}`}>{order.number}</TextLink>}</p>}
           {!settled && !acknowledgedAt && <p>We will answer by {formatDateTime(complaint.acknowledgeBy)}.</p>}
           {settled && complaint.resolvedAt ? <p>Settled {formatDateTime(complaint.resolvedAt)}.</p> : <p>We will settle this by {formatDateTime(complaint.resolveBy)}.</p>}
         </div>

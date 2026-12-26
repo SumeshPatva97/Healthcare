@@ -3,11 +3,13 @@ import Link from "next/link";
 import { ActionForm, FormField, FormSelect } from "@/components/ui/action-form";
 import { NoAccess, PageTitle, Panel, textLink } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
+import { requireSession } from "@/lib/session";
 import { createProduct } from "../actions";
 
 export const metadata: Metadata = { title: "Add a product" };
 
 export default async function NewProductPage() {
+  if (!(await requireSession()).permissions.includes("products:create")) return <NoAccess />;
   const [brands, classes] = await Promise.all([load(api.GET("/v1/admin/brands")), load(api.GET("/v1/admin/regulatory-classes"))]);
   if (!brands || !classes) return <NoAccess />;
   const active = brands.data.filter(({ archived }) => !archived);

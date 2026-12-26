@@ -1,5 +1,5 @@
-import type { Audience, Discount } from "../../generated/prisma/client.js";
-import { indiaDate } from "../../lib/dates.js";
+import { Prisma, type Audience, type Discount } from "../../generated/prisma/client.js";
+import { indiaDate, toDay } from "../../lib/dates.js";
 import type { Transaction } from "../../lib/services.js";
 
 type RateRow = { rateBasisPoints: number; startsOn: Date; endsOn: Date | null };
@@ -39,6 +39,31 @@ export function quantityProblem({ minQuantity, multiple }: VariantPrice, quantit
 
 export type Buyer = { business: { id: bigint } | null };
 
+/** The GST rate of a product (p) on a day, by the same rule as rateOn. */
+export const taxRateOn = (day: string) => Prisma.sql`(
+  SELECT r.rate_basis_points FROM tax_rates r
+  WHERE r.tax_class_id = p.tax_class_id AND r.starts_on <= ${day} AND (r.ends_on IS NULL OR r.ends_on >= ${day})
+  ORDER BY r.starts_on DESC LIMIT 1)`;
+
+type Num = bigint | number;
+type VariantRow = { id: Num; mrpPaise: Num; wholesaleMinQuantity: Num; wholesaleMultiple: Num; productId: Num; brandId: Num | null; taxRate: Num | null };
+type ItemRow = { variantId: Num; minQuantity: Num; pricePaise: Num; defaultFor: string | null; own: Num };
+
+/** The categories of each product, with every category above them. */
+async function loadCategories(tx: Transaction, productIds: bigint[]): Promise<Map<bigint, Set<bigint>>> {
+  const [rows, categories] = await Promise.all([
+    tx.productCategory.findMany({ where: { productId: { in: productIds } } }),
+    tx.category.findMany({ select: { id: true, parentId: true } }),
+  ]);
+  const parents = new Map(categories.map(({ id, parentId }) => [id, parentId]));
+  const result = new Map(productIds.map((id) => [id, new Set<bigint>()]));
+  for (const { productId, categoryId } of rows) {
+    const all = result.get(productId)!;
+    for (let id: bigint | null | undefined = categoryId; id && !all.has(id); id = parents.get(id)) all.add(id);
+  }
+  return result;
+}
+
 /**
  * Works out what a buyer pays for each variant. The only source of prices in the system:
  * amounts from a browser are never used. A variant without a price is left out.
@@ -46,51 +71,51 @@ export type Buyer = { business: { id: bigint } | null };
 export async function loadPrices(tx: Transaction, buyer: Buyer, variantIds: bigint[], now = new Date()): Promise<Map<bigint, VariantPrice>> {
   if (!variantIds.length) return new Map();
   const audience: Audience[] = ["ALL", buyer.business ? "BUSINESS" : "RETAIL"];
-  const [variants, defaults, assigned, discounts, categories] = await Promise.all([
-    tx.productVariant.findMany({
-      where: { id: { in: variantIds } },
-      include: { prices: { orderBy: { minQuantity: "asc" } }, product: { include: { categories: true, taxClass: { include: { rates: true } } } } },
-    }),
-    tx.priceList.findMany({ where: { defaultFor: { not: null } } }),
-    buyer.business ? tx.organisation.findUnique({ where: { id: buyer.business.id }, select: { priceListId: true } }) : null,
+  const ids = Prisma.join(variantIds);
+  // Plain SQL, because this runs for every product page and Prisma would ask nine questions instead of three.
+  const [variants, items, discounts] = await Promise.all([
+    tx.$queryRaw<VariantRow[]>`
+      SELECT v.id, v.mrp_paise AS mrpPaise, v.wholesale_min_quantity AS wholesaleMinQuantity, v.wholesale_multiple AS wholesaleMultiple,
+        p.id AS productId, p.brand_id AS brandId, ${taxRateOn(toDay(indiaDate(now)))} AS taxRate
+      FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id IN (${ids})`,
+    tx.$queryRaw<ItemRow[]>`
+      SELECT i.variant_id AS variantId, i.min_quantity AS minQuantity, i.price_paise AS pricePaise, l.default_for AS defaultFor, o.id IS NOT NULL AS own
+      FROM price_list_items i JOIN price_lists l ON l.id = i.price_list_id LEFT JOIN organisations o ON o.id = ${buyer.business?.id ?? 0n} AND o.price_list_id = l.id
+      WHERE i.variant_id IN (${ids}) AND (l.default_for IS NOT NULL OR o.id IS NOT NULL) ORDER BY i.min_quantity`,
     tx.discount.findMany({ where: { audience: { in: audience }, startsAt: { lte: now }, OR: [{ endsAt: null }, { endsAt: { gt: now } }] } }),
-    tx.category.findMany({ select: { id: true, parentId: true } }),
   ]);
-  const retail = defaults.find(({ defaultFor }) => defaultFor === "RETAIL")?.id;
-  const wholesale = defaults.find(({ defaultFor }) => defaultFor === "WHOLESALE")?.id;
-  const parents = new Map(categories.map(({ id, parentId }) => [id, parentId]));
-  const today = indiaDate(now);
+  const categoriesOf = discounts.some(({ categoryId }) => categoryId !== null) ? await loadCategories(tx, variants.map(({ productId }) => BigInt(productId))) : null;
   const result = new Map<bigint, VariantPrice>();
 
   for (const variant of variants) {
-    const { product } = variant;
-    const taxRateBasisPoints = rateOn(product.taxClass?.rates ?? [], today);
-    const itemsOf = (list: bigint | null | undefined) => variant.prices.filter(({ priceListId }) => priceListId === list);
-    let items: { minQuantity: number; pricePaise: number }[] = [];
+    const [id, productId, brandId] = [BigInt(variant.id), BigInt(variant.productId), variant.brandId === null ? null : BigInt(variant.brandId)];
+    const taxRateBasisPoints = variant.taxRate === null ? null : Number(variant.taxRate);
+    const itemsOf = (matches: (item: ItemRow) => boolean) =>
+      items.filter((item) => BigInt(item.variantId) === id && matches(item)).map(({ minQuantity, pricePaise }) => ({ minQuantity: Number(minQuantity), pricePaise: Number(pricePaise) }));
+    const retail = itemsOf(({ defaultFor }) => defaultFor === "RETAIL");
+    let breaks = retail;
     if (buyer.business) {
-      items = itemsOf(assigned?.priceListId);
-      if (!items.length) items = itemsOf(wholesale);
+      breaks = itemsOf(({ own }) => Boolean(Number(own)));
+      if (!breaks.length) breaks = itemsOf(({ defaultFor }) => defaultFor === "WHOLESALE");
       // No wholesale price: the retail price, shown without GST like every business price (A-014).
-      if (!items.length) items = itemsOf(retail).map((item) => ({ ...item, pricePaise: withoutTax(item.pricePaise, taxRateBasisPoints ?? 0) }));
-    } else items = itemsOf(retail);
-    if (!items.length) continue;
-
-    const inCategories = new Set<bigint>();
-    for (const { categoryId } of product.categories) {
-      for (let id: bigint | null | undefined = categoryId; id && !inCategories.has(id); id = parents.get(id)) inCategories.add(id);
+      if (!breaks.length) breaks = retail.map((item) => ({ ...item, pricePaise: withoutTax(item.pricePaise, taxRateBasisPoints ?? 0) }));
     }
+    if (!breaks.length) continue;
+
     const applicable = discounts.filter(
-      ({ productId, brandId, categoryId }) =>
-        (productId === null || productId === product.id) && (brandId === null || brandId === product.brandId) && (categoryId === null || inCategories.has(categoryId)),
+      (discount) =>
+        (discount.productId === null || discount.productId === productId) &&
+        (discount.brandId === null || discount.brandId === brandId) &&
+        (discount.categoryId === null || categoriesOf?.get(productId)?.has(discount.categoryId)),
     );
-    result.set(variant.id, {
-      mrpPaise: variant.mrpPaise,
+    result.set(id, {
+      mrpPaise: Number(variant.mrpPaise),
       taxIncluded: !buyer.business,
       taxRateBasisPoints,
-      minQuantity: buyer.business ? variant.wholesaleMinQuantity : 1,
-      multiple: buyer.business ? variant.wholesaleMultiple : 1,
+      minQuantity: buyer.business ? Number(variant.wholesaleMinQuantity) : 1,
+      multiple: buyer.business ? Number(variant.wholesaleMultiple) : 1,
       // Discounts do not add up. The buyer gets the best one.
-      breaks: items.map(({ minQuantity, pricePaise }) => ({
+      breaks: breaks.map(({ minQuantity, pricePaise }) => ({
         minQuantity,
         pricePaise: Math.min(pricePaise, ...applicable.map((discount) => applyDiscount(pricePaise, discount))),
         beforeDiscountPaise: pricePaise,
