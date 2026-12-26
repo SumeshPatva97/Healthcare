@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { NoAccess, Pager, PageTitle, textLink } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
 import { words } from "@/lib/labels";
 import { choice, listQuery } from "@/lib/search-params";
+import { requireSession } from "@/lib/session";
 import { complaintStatus, deadline } from "./labels";
 
 export const metadata: Metadata = { title: "Complaints" };
@@ -14,6 +16,7 @@ const STATUSES = ["OPEN", "ACKNOWLEDGED", "RESOLVED"] as const;
 const box = "min-h-11 w-full rounded-xl border border-control bg-surface px-3";
 
 export default async function ComplaintsPage({ searchParams }: PageProps<"/complaints">) {
+  const session = await requireSession();
   const raw = await searchParams;
   const query = { ...listQuery(raw, STATUSES), overdue: choice(raw, "overdue", ["true"] as const), assigned: choice(raw, "assigned", ["me", "none"] as const) };
   const complaints = await load(api.GET("/v1/admin/grievances", { params: { query } }));
@@ -49,6 +52,7 @@ export default async function ComplaintsPage({ searchParams }: PageProps<"/compl
         </label>
         <button type="submit" className="min-h-11 rounded-xl border border-control bg-surface px-5 font-semibold hover:bg-raised">Show</button>
       </form>
+      <ListExport list="complaints" session={session} />
       <DataTable
         caption="Complaints"
         rows={complaints.data}

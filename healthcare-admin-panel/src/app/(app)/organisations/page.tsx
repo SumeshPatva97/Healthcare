@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { ListFilters, NoAccess, Pager, PageTitle, textLink } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
 import { businessStatus, formatDate, words } from "@/lib/labels";
 import { listQuery } from "@/lib/search-params";
+import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Business accounts" };
 
 const STATUSES = ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "REJECTED", "SUSPENDED"] as const;
 
 export default async function OrganisationsPage({ searchParams }: PageProps<"/organisations">) {
+  const session = await requireSession();
   const query = listQuery(await searchParams, STATUSES);
   const result = await load(api.GET("/v1/admin/organisations", { params: { query } }));
   if (!result) return <NoAccess />;
@@ -19,6 +22,7 @@ export default async function OrganisationsPage({ searchParams }: PageProps<"/or
     <div className="space-y-6">
       <PageTitle>Business accounts</PageTitle>
       <ListFilters q={query.q} status={query.status} searchLabel="Search by business name or GSTIN" statuses={STATUSES.map((value) => ({ value, label: businessStatus[value].label }))} />
+      <ListExport list="organisations" session={session} />
       <DataTable
         caption="Business accounts"
         rows={result.data}

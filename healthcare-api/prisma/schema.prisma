@@ -1496,6 +1496,8 @@ model Lead {
   @@index([followUpAt])
   @@index([email])
   @@index([phone])
+  @@index([createdAt])
+  @@index([convertedAt])
   @@map("leads")
 }
 
@@ -1699,6 +1701,7 @@ model Order {
   @@index([status, reservedUntil])
   @@index([email])
   @@index([phone])
+  @@index([createdAt])
   @@map("orders")
 }
 
@@ -1931,6 +1934,8 @@ model Refund {
 
   @@index([status, method, nextAttemptAt])
   @@index([orderId])
+  @@index([completedAt])
+  @@index([createdAt])
   @@map("refunds")
 }
 

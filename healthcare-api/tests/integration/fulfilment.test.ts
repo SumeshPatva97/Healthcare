@@ -62,8 +62,9 @@ describe("dispatch", () => {
     expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200, 200, 409]);
     const numbers = await Promise.all(orders.map(({ id }) => invoiceNumber(id)));
     expect(new Set(numbers).size).toBe(6);
-    // Continuous over the whole database, including what other tests sent.
-    const all = (await db.invoice.findMany({ select: { number: true } })).map(({ number }) => Number(number.split("/")[2]));
+    // Continuous over the whole database, including what other tests sent. Tests of figures add invoices with made-up numbers, which do not count.
+    const all = (await db.invoice.findMany({ where: { number: { startsWith: "HE/" } }, select: { number: true } })).map(({ number }) => Number(number.split("/")[2]));
+    expect(all.length).toBeGreaterThanOrEqual(6);
     expect(all.sort((a, b) => a - b)).toEqual(all.map((_, index) => index + 1));
     await db.stockReservation.updateMany({ where: { reference: broken.id }, data: { status: "CONFIRMED" } });
   });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { linkButton, ListFilters, NoAccess, Pager, PageTitle, textLink } from "@/components/ui/page-parts";
@@ -41,6 +42,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           { name: "followUp", label: "Reminder", value: followUp, options: [{ value: "due", label: "Due now" }, { value: "planned", label: "Planned" }] },
         ]}
       />
+      <ListExport list="leads" session={session} />
       <DataTable
         caption="Leads"
         rows={leads.data}

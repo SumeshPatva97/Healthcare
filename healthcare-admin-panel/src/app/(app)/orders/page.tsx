@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { PaymentBadge } from "@/components/payment-badge";
@@ -7,6 +8,7 @@ import { ListFilters, NoAccess, Pager, PageTitle, textLink } from "@/components/
 import { api, load } from "@/lib/api/server";
 import { formatDateTime, formatPaise, orderStatus, paymentMethod } from "@/lib/labels";
 import { choice, listQuery } from "@/lib/search-params";
+import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -14,6 +16,7 @@ const STATUSES = ["PENDING", "CONFIRMED", "DISPATCHED", "DELIVERED", "UNDELIVERE
 const METHODS = ["ONLINE", "COD", "BANK_TRANSFER"] as const;
 
 export default async function OrdersPage({ searchParams }: PageProps<"/orders">) {
+  const session = await requireSession();
   const raw = await searchParams;
   const { page, q, status } = listQuery(raw, STATUSES);
   const method = choice(raw, "method", METHODS);
@@ -38,6 +41,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
           { name: "attention", label: "Needs attention", value: attention, options: [{ value: "true", label: "Only these" }] },
         ]}
       />
+      <ListExport list="orders" session={session} />
       <DataTable
         caption="Orders"
         rows={result.data}

@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { Services } from "../lib/services.js";
+import { auditAdminRoutes } from "../modules/audit/admin-routes.js";
 import { cartRoutes } from "../modules/cart/store-routes.js";
 import { importRoutes } from "../modules/catalogue/import-routes.js";
 import { productRoutes } from "../modules/catalogue/product-routes.js";
@@ -36,6 +37,9 @@ import { privacyAdminRoutes } from "../modules/privacy/admin-routes.js";
 import { privacyStoreRoutes } from "../modules/privacy/store-routes.js";
 import { quoteAdminRoutes } from "../modules/quotes/admin-routes.js";
 import { quoteStoreRoutes } from "../modules/quotes/store-routes.js";
+import { reportAdminRoutes } from "../modules/reports/admin-routes.js";
+import { dashboardAdminRoutes } from "../modules/reports/dashboard-routes.js";
+import { exportAdminRoutes } from "../modules/reports/export-routes.js";
 import { returnAdminRoutes } from "../modules/returns/admin-routes.js";
 import { returnStoreRoutes } from "../modules/returns/store-routes.js";
 import { reviewAdminRoutes } from "../modules/reviews/admin-routes.js";
@@ -93,6 +97,10 @@ export function allRoutes(services: Services): RouteDefinition[] {
     returnAdminRoutes,
     grievanceAdminRoutes,
     notificationAdminRoutes,
+    dashboardAdminRoutes,
+    reportAdminRoutes,
+    exportAdminRoutes,
+    auditAdminRoutes,
     webhookRoutes,
   ].flatMap((routes) => routes(services));
 }

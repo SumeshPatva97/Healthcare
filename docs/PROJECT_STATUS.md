@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-26. Current phase: **6, Leads and CRM**, approved by the owner on 2026-12-26.
+Updated 2026-12-26. Current phase: **7, Reports, exports and audit viewer**, approved by the owner on 2026-12-26. Next: Phase 8.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -84,7 +84,6 @@ Known gaps, to be closed in later phases:
 |---|---|
 | The terms and privacy policy have pages, but no final text. Until they are published, consent is saved as version `draft-1`. | Owner and adviser, before launch |
 | Page loading speed on phones (LCP) has not been measured. | Phase 8 |
-| Staff answer a request for a copy of someone's data by hand. | Phase 7 exports |
 | Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
 
 ## Phase 5: Checkout, payments and fulfilment
@@ -132,9 +131,28 @@ Known gaps:
 | A blocked person can still order as a guest or register with another email. | When needed |
 | Pipeline board, call records, automatic assignment, merging and campaigns. | Release 2 |
 
+## Phase 7: Reports, exports and audit viewer
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P7-01 | Reports for sales, orders, stock, near-expiry, refunds and leads | Tested | Integration tests compare the totals with the invoices, credit notes and orders; browser journey |
+| P7-02 | CSV and Excel downloads of reports and lists, each written to the audit log | Tested | Integration tests read the files back; browser journey. Not opened in Excel itself. |
+| P7-03 | Audit log screen with filters | Tested | Integration tests for every role; browser journey |
+| P7-04 | Figures on the overview page | Tested | Integration tests, browser journey |
+| P7-05 | A file with a copy of a person's data | Tested | Integration tests |
+
+Speed on the development computer with 100,000 orders and 400,000 audit entries: most reports answer in less than half a second, sales over a full year in about 1.1 seconds, and a file with 16,000 orders in about one second.
+
+Known gaps:
+
+| Gap | Planned for |
+|---|---|
+| Reports about employees, campaigns, conversion and customers. | Release 2 |
+| Products exported to a file do not hold images, documents or attributes. | When needed |
+
 ## Later phases
 
-Phases 7 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phases 8 and 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 

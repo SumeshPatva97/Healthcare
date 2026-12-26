@@ -7,6 +7,8 @@ import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { writeAudit } from "../audit/audit.js";
 import { removeTwoFactor } from "../identity/two-factor.js";
+import { fileFormat, sendFile } from "../reports/files.js";
+import { personalData } from "./copy.js";
 
 const STATUSES = ["OPEN", "COMPLETED", "REJECTED"] as const;
 const requestView = z
@@ -55,6 +57,7 @@ async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
   await tx.productReview.deleteMany({ where: { customerId } });
   const { email } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
   await tx.lead.deleteMany({ where: { OR: [{ customerId }, { email }] } });
+  await tx.newsletterSubscriber.deleteMany({ where: { email } });
   await tx.cart.deleteMany({ where: { customerId } });
   await tx.notificationOutbox.deleteMany({ where: { recipient: email } });
   await tx.grievance.deleteMany({ where: { OR: [{ customerId }, { email }] } });
@@ -90,6 +93,29 @@ export function privacyAdminRoutes(services: Services): RouteDefinition[] {
           services.db.dataRequest.count({ where }),
         ]);
         return { data: rows.map(toView), meta: { page, pageSize, total } };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/v1/admin/privacy-requests/{id}/copy",
+      summary: "A file with everything the person gave us or that belongs to them, for an open request for a copy",
+      access: { kind: "staff", permission: "customers:delete" },
+      params: idParams,
+      query: z.object({ format: fileFormat }),
+      responses: { 200: { description: "The file" } },
+      async handler({ staff, params, query, res, meta }) {
+        const found = await services.db.dataRequest.findUnique({ where: { publicId: params.id }, include: { customer: true } });
+        if (!found) throw new AppError("NOT_FOUND", "We could not find this request.");
+        if (found.type !== "ACCESS") throw new AppError("CONFLICT", "This person did not ask for a copy of their data.");
+        if (found.status !== "OPEN") throw new AppError("CONFLICT", "This request is already closed.");
+        if (found.customer.status === "ANONYMISED") throw new AppError("CONFLICT", "This person's details were deleted, so there is nothing to copy.");
+        return sendFile(services, {
+          caller: { staff, meta, res },
+          format: query.format,
+          fileName: `healtheasy-data-copy-${found.publicId.slice(0, 8)}`,
+          audit: { action: "privacy_request.copy_made", entity: { type: "privacy_request", id: found.publicId }, changes: { customer: found.customer.publicId } },
+          sheets: () => personalData(services.db, found.customerId),
+        });
       },
     }),
     defineRoute({

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { linkButton, NoAccess, Pager, PageTitle, Panel, SearchBox, textLink } from "@/components/ui/page-parts";
@@ -41,6 +42,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
         <p className="text-sm text-muted">{check ? `Quantities last checked ${formatDateTime(check.finishedAt)}.` : "Quantities have not been checked yet. The worker checks them once a day."}</p>
       </Panel>
       <SearchBox q={q} label="Search by product or SKU" />
+      <ListExport list="stock" session={session} />
       <DataTable
         caption="Stock by variant"
         rows={stock.data}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { ListFilters, NoAccess, Pager, PageTitle, textLink } from "@/components/ui/page-parts";
@@ -30,6 +31,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         statuses={STATUSES.map((value) => ({ value, label: customerStatus[value].label }))}
         more={[{ name: "kind", label: "Buys as", value: kind, options: [{ value: "business", label: "Business" }, { value: "retail", label: "Retail" }] }]}
       />
+      <ListExport list="customers" session={session} />
       <DataTable
         caption="Customers"
         rows={customers.data}

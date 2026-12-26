@@ -128,7 +128,7 @@ Approved when the owner asked for Phase 1 to start.
 | A-037 | Enquiries | The contact, product question and feedback forms go to one Enquiries screen in the admin panel. In Phase 6 they become leads. | Staff can answer customers before the CRM exists. |
 | A-038 | Reviews | Only a customer who received the product can review it. Nobody can write one until orders exist in Phase 5. Staff check every review before it is shown. | Keeps the "verified buyer" label true. |
 | A-039 | Delivery | The PIN code check uses a test courier until Shiprocket is connected. If the courier does not answer, the page says that the date is confirmed later. | The product page must work without the courier. |
-| A-040 | Privacy | Completing a deletion request also removes the person's wishlist, reviews and leads. | They have no legal reason to be kept. |
+| A-040 | Privacy | Completing a deletion request also removes the person's wishlist, reviews, leads and newsletter sign-up. | They have no legal reason to be kept. |
 | A-041 | Development | `npm run db:sample` adds products marked "Sample" to an empty local database. It refuses to run in production. | The store can be tried out before real products exist. |
 | A-042 | Accounts | A new email address needs the current password, then a link sent to the new address, then the password again. The old address is told each time. | A stolen session or a mistyped address cannot take over an account. |
 | A-043 | Businesses | Invitations end after 30 days. The owner sees every address they invited, with no sign of whether it has an account. A declined invitation stays in the list as open. | Nobody can use invitations to find out who is a customer. |
@@ -156,6 +156,11 @@ Approved when the owner asked for Phase 1 to start.
 | A-060 | Leads | An approved business application converts its lead. Other leads are converted by staff and linked to a customer account with the same confirmed email or phone. A lead can also be converted without an account, for example after a sale by phone. | No customer record is made for someone who never registered. |
 | A-061 | Leads | A newsletter sign-up makes a lead only if this is turned on in Settings. It starts turned off. | Subscribers did not ask to be contacted by sales. |
 | A-062 | Customers | Staff can look up customers with their orders, leads and complaints, and block an account. They cannot edit personal details. | People change their own details, and every change is confirmed by email. |
+| A-063 | Reports | Net sales are the invoices issued in the period minus the credit notes issued in it, with GST. An order counts as a sale when it is dispatched and invoiced. The orders report counts orders by the day they were placed. | The figures match the GST documents, so owner and accountant see the same numbers. |
+| A-064 | Reports | Days are days in India. A report covers up to one year, by day for up to two months and by month above that. Without dates it shows the current month. | Matches how the business closes its books. |
+| A-065 | Exports | Files are made at once, as CSV or Excel, with up to 20,000 rows and 60 files an hour for each employee. There is no queue for exports, so `export_jobs` is not needed. | Simple, and enough for the expected size. Longer periods are exported in parts. |
+| A-066 | Audit | Only a Superadmin sees the internet address and browser of a Superadmin, and changes to a Superadmin's account. The audit log shows employees by name and customers by ID. | Protected rule 2 of the permission matrix. |
+| A-067 | Privacy | Staff make a file with everything a person gave us or that belongs to them, and send it to the confirmed address. Notes by staff are not in it. | Completes the answer to a request for a copy (DPDP). |
 
 ## Open questions
 

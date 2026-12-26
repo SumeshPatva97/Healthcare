@@ -126,7 +126,7 @@ Every phase ends with all checks passing, updated documents and a working applic
 | Modules | Dashboard, reports, exports, audit viewer |
 | Tasks | R1: sales, orders, stock, expiry, refunds, leads, exports, audit viewer. R2: employee, campaign, conversion and customer reports |
 | Dependencies | Phases 5 and 6 |
-| Database | Export jobs, reporting indexes |
+| Database | Reporting indexes |
 | API | `/v1/admin/reports`, `/exports`, `/audit-logs` |
 | Frontend | Dashboard and report screens |
 | Acceptance | REP criteria |

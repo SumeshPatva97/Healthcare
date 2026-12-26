@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { Picture } from "@/components/ui/image";
@@ -27,6 +28,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
     <div className="space-y-6">
       <PageTitle action={actions}>Products</PageTitle>
       <ListFilters q={query.q} status={query.status} searchLabel="Search by name, brand, SKU or barcode" statuses={STATUSES.map((value) => ({ value, label: productStatus[value].label }))} />
+      <ListExport list="products" session={session} />
       <DataTable
         caption="Products"
         rows={result.data}

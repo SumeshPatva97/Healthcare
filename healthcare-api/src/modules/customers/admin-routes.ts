@@ -59,7 +59,7 @@ const toRow = (row: Row, orderCount: number | null) => ({
 });
 
 /** People this employee may see: everyone, or those with an order, lead or complaint the employee can open. */
-function visibleTo(staff: StaffPrincipal): Prisma.CustomerWhereInput {
+export function visibleTo(staff: StaffPrincipal): Prisma.CustomerWhereInput {
   const some = assignedScope(staff);
   return {
     status: { not: "ANONYMISED" },

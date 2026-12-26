@@ -38,7 +38,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 | CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
 | CRM | `leads` (also holds the source and the open reminder), `lead_activities` (messages from people and what staff did), `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
-| Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs`, `export_jobs` |
+| Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs` |
 
 ## 3. Core relationships
 

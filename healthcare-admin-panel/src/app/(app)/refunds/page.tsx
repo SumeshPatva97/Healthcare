@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ListExport } from "@/components/export-form";
 import { RefundCard } from "@/components/refund-card";
 import { ListFilters, NoAccess, Pager, PageTitle } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
@@ -28,6 +29,7 @@ export default async function RefundsPage({ searchParams }: PageProps<"/refunds"
         statuses={STATUSES.map((value) => ({ value, label: refundStatus[value].label }))}
         more={[{ name: "stuck", label: "Could not be sent", value: stuck, options: [{ value: "true", label: "Only these" }] }]}
       />
+      <ListExport list="refunds" session={session} />
       {result.data.length === 0 && <p className="rounded-2xl border border-line bg-surface p-10 text-center text-muted">No refunds here.</p>}
       {result.data.map((refund) => <RefundCard key={refund.id} refund={refund} session={session} />)}
       <Pager meta={result.meta} query={{ q, status, stuck }} />

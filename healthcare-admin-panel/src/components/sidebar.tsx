@@ -1,4 +1,4 @@
-import { Boxes, Building2, Contact, FileSignature, FileText, Image, IndianRupee, Landmark, LayoutDashboard, LifeBuoy, LogOut, Mail, Package, Percent, ReceiptText, Settings, ShieldCheck, ShoppingCart, Star, Tags, Undo2, UserLock, UserPlus, Users, Wallet } from "lucide-react";
+import { Boxes, Building2, ChartColumn, Contact, FileSignature, FileText, Image, IndianRupee, Landmark, LayoutDashboard, LifeBuoy, LogOut, Mail, Package, Percent, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingCart, Star, Tags, Undo2, UserLock, UserPlus, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { logOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -16,6 +16,7 @@ const items = [
   { href: "/complaints", label: "Complaints", icon: LifeBuoy, permission: "complaints:read" },
   { href: "/leads", label: "Leads", icon: UserPlus, permission: "leads:read" },
   { href: "/customers", label: "Customers", icon: Contact, permission: "customers:read" },
+  { href: "/reports", label: "Reports", icon: ChartColumn, permission: "reports:read" },
   { href: "/products", label: "Products", icon: Package, permission: "products:read" },
   { href: "/catalogue", label: "Catalogue setup", icon: Tags, permission: "products:read" },
   { href: "/stock", label: "Stock", icon: Boxes, permission: "stock:read" },
@@ -28,6 +29,7 @@ const items = [
   { href: "/employees", label: "Employees", icon: Users, permission: "employees:read" },
   { href: "/roles", label: "Permissions", icon: ShieldCheck, permission: "roles:read" },
   { href: "/privacy-requests", label: "Data requests", icon: UserLock, permission: "customers:delete" },
+  { href: "/audit-log", label: "Audit log", icon: ScrollText, permission: "audit:read" },
   { href: "/messages", label: "Messages", icon: Mail, permission: "notifications:read" },
   { href: "/settings", label: "Settings", icon: Settings, permission: "settings:read" },
 ];

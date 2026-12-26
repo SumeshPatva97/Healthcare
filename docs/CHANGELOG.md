@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 (2026-12-26)
+
+- Six reports in the admin panel: sales, orders, stock, near-expiry, refunds and leads, with dates, a chart and tables.
+- Reports and lists can be downloaded as CSV or Excel. Every download is written to the audit log.
+- An audit log screen with filters shows who changed what and when.
+- The overview page shows today, the last 30 days and the 30 days before.
+- For a request for a copy of someone's data, staff download one file with everything.
+- Deleting someone's personal details now also removes their newsletter sign-up.
+- After pulling, run `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
 ## 0.6.0 (2026-12-26)
 
 - Messages from the store's forms and business applications become leads. A second message from the same person joins the open lead.

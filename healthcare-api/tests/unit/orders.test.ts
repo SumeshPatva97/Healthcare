@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { financialYear } from "../../src/modules/invoices/issue.js";
-import { csvCell } from "../../src/modules/invoices/admin-routes.js";
+import { csvCell } from "../../src/lib/spreadsheet.js";
 import { addUp, shareOut, shippingFor, splitTax, taxOn, valueOfUnits } from "../../src/modules/orders/money.js";
 
 describe("GST amounts", () => {

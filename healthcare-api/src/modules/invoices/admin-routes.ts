@@ -4,40 +4,37 @@ import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { daysBetween, toDay } from "../../lib/dates.js";
 import type { Services } from "../../lib/services.js";
-import { found, staffActor } from "../access/actor.js";
+import type { Sheet } from "../../lib/spreadsheet.js";
+import { found } from "../access/actor.js";
 import { assignedScope } from "../access/staff-principal.js";
-import { writeAudit } from "../audit/audit.js";
 import { fieldError } from "../customers/helpers.js";
+import { fileFormat, MAX_ROWS, sendFile } from "../reports/files.js";
 import { GST_STATES } from "../settings/settings.js";
 import { creditNoteInclude, invoiceInclude, showCreditNote, showInvoice, taxDocumentView } from "./views.js";
 
 const row = z.object({ id: publicId, number: z.string(), issuedOn: day, buyerName: z.string(), order: z.object({ id: publicId, number: z.string() }), totalPaise: z.number() }).openapi("TaxDocumentRow");
 const listQuery = z.object({ ...pageQuery, from: dayInput.optional(), to: dayInput.optional() });
 
-/** Text for one cell. A leading sign would make a spreadsheet run the text as a formula. */
-export function csvCell(value: string | number): string {
-  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-const rupees = (paise: number) => (paise / 100).toFixed(2);
-const HEADINGS = ["Document", "Number", "Date", "Against invoice", "Order", "Buyer", "Buyer GSTIN", "Place of supply", "Description", "HSN/SAC", "Quantity", "GST %", "Taxable value", "CGST", "SGST", "IGST", "Total"];
-
 /** One line for each product, as accounting software expects. */
-export const toCsv = (documents: z.output<typeof taxDocumentView>[]) =>
-  [
-    HEADINGS,
-    ...documents.flatMap((doc) =>
-      doc.lines.map((line) => [
-        doc.kind === "INVOICE" ? "Invoice" : "Credit note", doc.number, doc.issuedOn, doc.against?.number ?? "", doc.orderNumber, doc.buyer.name, doc.buyer.gstin ?? "",
-        `${doc.placeOfSupply} ${GST_STATES[doc.placeOfSupply as keyof typeof GST_STATES] ?? ""}`.trim(), line.description, line.hsnCode, line.quantity, line.taxRate / 100,
-        rupees(line.taxablePaise), rupees(line.cgstPaise), rupees(line.sgstPaise), rupees(line.igstPaise), rupees(line.totalPaise),
-      ]),
-    ),
-  ]
-    .map((cells) => cells.map(csvCell).join(","))
-    .join("\r\n");
+const toSheet = (title: string, documents: z.output<typeof taxDocumentView>[]): Sheet => ({
+  title,
+  columns: [
+    ...["Document", "Number", "Date", "Against invoice", "Order", "Buyer", "Buyer GSTIN", "Place of supply", "Description", "HSN/SAC"].map((label) => ({ label, type: "text" as const })),
+    { label: "Quantity", type: "number" },
+    { label: "GST %", type: "percent" },
+    ...["Taxable value", "CGST", "SGST", "IGST", "Total"].map((label) => ({ label, type: "money" as const })),
+  ],
+  rows: documents.flatMap((doc) =>
+    doc.lines.map((line) => [
+      doc.kind === "INVOICE" ? "Invoice" : "Credit note", doc.number, doc.issuedOn, doc.against?.number ?? "", doc.orderNumber, doc.buyer.name, doc.buyer.gstin ?? "",
+      `${doc.placeOfSupply} ${GST_STATES[doc.placeOfSupply as keyof typeof GST_STATES] ?? ""}`.trim(), line.description, line.hsnCode, line.quantity, line.taxRate,
+      line.taxablePaise, line.cgstPaise, line.sgstPaise, line.igstPaise, line.totalPaise,
+    ]),
+  ),
+});
 
-export function invoiceAdminRoutes({ db }: Services): RouteDefinition[] {
+export function invoiceAdminRoutes(services: Services): RouteDefinition[] {
+  const { db } = services;
   const read = { kind: "staff", permission: "invoices:read" } as const;
   const between = (from?: Date, to?: Date) => (from || to ? { issuedOn: { ...(from && { gte: from }), ...(to && { lte: to }) } } : {});
   const search = (q?: string) => (q ? { OR: [{ number: { contains: q } }, { order: { number: { startsWith: q } } }, { order: { businessName: { contains: q } } }, { order: { addresses: { some: { name: { contains: q } } } } }] } : {});
@@ -75,23 +72,26 @@ export function invoiceAdminRoutes({ db }: Services): RouteDefinition[] {
     defineRoute({
       method: "get",
       path: "/v1/admin/invoices/export",
-      summary: "Invoices or credit notes as a CSV file for accounting software",
+      summary: "Invoices or credit notes as a file for accounting software",
       access: { kind: "staff", permission: "invoices:export" },
-      query: z.object({ from: dayInput, to: dayInput, kind: z.enum(["INVOICES", "CREDIT_NOTES"]) }),
-      responses: { 200: { description: "A CSV file, one line for each product" } },
-      async handler({ staff, query: { from, to, kind }, res, meta }) {
+      query: z.object({ from: dayInput, to: dayInput, kind: z.enum(["INVOICES", "CREDIT_NOTES"]), format: fileFormat.default("csv") }),
+      responses: { 200: { description: "A CSV or Excel file, one line for each product" } },
+      handler({ query: { from, to, kind, format }, ...caller }) {
         if (to < from) throw fieldError("to", "The last day must not be before the first.");
         if (daysBetween(from, to) > 100) throw fieldError("to", "Export up to 100 days at a time.");
-        const where = { AND: [{ order: assignedScope(staff) }, between(from, to)] };
-        const documents =
-          kind === "INVOICES"
-            ? (await db.invoice.findMany({ where, include: invoiceInclude, orderBy: { id: "asc" } })).map(showInvoice)
-            : (await db.creditNote.findMany({ where, include: creditNoteInclude, orderBy: { id: "asc" } })).map(showCreditNote);
-        await writeAudit(db, meta, { actor: staffActor(staff), action: "invoices.exported", entity: { type: "invoice" }, changes: { kind, from: toDay(from), to: toDay(to), documents: documents.length } });
-        res.setHeader("Content-Type", "text/csv; charset=utf-8");
-        res.setHeader("Content-Disposition", `attachment; filename="healtheasy-${kind === "INVOICES" ? "invoices" : "credit-notes"}-${toDay(from)}-${toDay(to)}.csv"`);
-        // The mark at the start makes Excel read names in any language correctly.
-        return Buffer.from(`\uFEFF${toCsv(documents)}`);
+        // Every document has at least one line, so one document too many is enough for `sendFile` to refuse.
+        const which = { where: { AND: [{ order: assignedScope(caller.staff) }, between(from, to)] }, orderBy: { id: "asc" as const }, take: MAX_ROWS + 1 };
+        return sendFile(services, {
+          caller,
+          format,
+          fileName: `healtheasy-${kind === "INVOICES" ? "invoices" : "credit-notes"}-${toDay(from)}-${toDay(to)}`,
+          audit: { action: "invoices.exported", entity: { type: "invoice" }, changes: { kind, from: toDay(from), to: toDay(to) } },
+          sheets: async () => [
+            kind === "INVOICES"
+              ? toSheet("Invoices", (await db.invoice.findMany({ ...which, include: invoiceInclude })).map(showInvoice))
+              : toSheet("Credit notes", (await db.creditNote.findMany({ ...which, include: creditNoteInclude })).map(showCreditNote)),
+          ],
+        });
       },
     }),
     defineRoute({

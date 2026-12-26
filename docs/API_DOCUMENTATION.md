@@ -157,9 +157,13 @@ A repeated `POST /v1/store/orders` with the same idempotency key returns the fir
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/v1/admin/reports/{report}` | `reports` |
-| POST, GET | `/v1/admin/exports` | Export permission for that module |
-| GET | `/v1/admin/audit-logs` | `audit` |
+| GET | `/v1/admin/dashboard` | `dashboard`; only figures of modules the employee may open |
+| GET | `/v1/admin/reports/{report}`, `/{report}/export` | `reports` |
+| GET | `/v1/admin/exports/{list}` | Export permission for that module |
+| GET | `/v1/admin/audit-logs`, `/export` | `audit` |
+| GET | `/v1/admin/privacy-requests/{id}/copy` | `customers` |
+
+Reports: `sales`, `orders`, `stock`, `near-expiry`, `refunds` and `leads`. Downloads are CSV or Excel files of up to 20,000 rows, and each one is written to the audit log.
 
 ## 8. Changing a contract
 

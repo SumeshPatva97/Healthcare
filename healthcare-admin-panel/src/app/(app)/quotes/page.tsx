@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListExport } from "@/components/export-form";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { ListFilters, NoAccess, Pager, PageTitle, textLink } from "@/components/ui/page-parts";
 import { api, load } from "@/lib/api/server";
 import { formatDate } from "@/lib/labels";
 import { choice, listQuery } from "@/lib/search-params";
+import { requireSession } from "@/lib/session";
 import { QUOTE_STATUSES, quoteStatus } from "./labels";
 
 export const metadata: Metadata = { title: "Quotes" };
 
 export default async function QuotesPage({ searchParams }: PageProps<"/quotes">) {
+  const session = await requireSession();
   const raw = await searchParams;
   const query = { ...listQuery(raw, QUOTE_STATUSES), assigned: choice(raw, "assigned", ["me", "none"]) };
   const quotes = await load(api.GET("/v1/admin/quotes", { params: { query } }));
@@ -25,6 +28,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/quotes">)
         statuses={QUOTE_STATUSES.map((value) => ({ value, label: quoteStatus[value].label }))}
         more={[{ name: "assigned", label: "Assigned to", value: query.assigned, options: [{ value: "me", label: "Me" }, { value: "none", label: "Nobody" }] }]}
       />
+      <ListExport list="quotes" session={session} />
       <DataTable
         caption="Quotes"
         rows={quotes.data}

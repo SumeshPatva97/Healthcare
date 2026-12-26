@@ -166,13 +166,15 @@ describe("delivery check", () => {
   });
 });
 
-it("removes leads, reviews and the wishlist when personal details are deleted", async () => {
+it("removes leads, reviews, the wishlist and the newsletter sign-up when personal details are deleted", async () => {
   const [admin, customer, product] = [await h.createStaff({ role: "admin" }), await h.createCustomer(), await h.createProduct({ status: "PUBLISHED" })];
   await send(message({ email: customer.email }));
   await db.wishlistItem.create({ data: { customerId: customer.id, productId: product.id } });
   await db.productReview.create({ data: { customerId: customer.id, productId: product.id, authorName: "Asha", rating: 5, body: "Good", status: "APPROVED" } });
+  await db.newsletterSubscriber.create({ data: { email: customer.email, status: "CONFIRMED", consentVersion: "draft-1", confirmedAt: new Date() } });
   const request = await db.dataRequest.create({ data: { customerId: customer.id, type: "DELETION", dueAt: new Date() } });
   expect((await admin.client.patch(`/v1/admin/privacy-requests/${request.publicId}`, { status: "COMPLETED", resolution: "Done." })).status).toBe(200);
   const where = { customerId: customer.id };
   expect([await db.lead.count({ where: { email: customer.email } }), await db.wishlistItem.count({ where }), await db.productReview.count({ where })]).toEqual([0, 0, 0]);
+  expect(await db.newsletterSubscriber.count({ where: { email: customer.email } })).toBe(0);
 });

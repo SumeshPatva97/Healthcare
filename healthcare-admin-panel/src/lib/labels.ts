@@ -93,7 +93,7 @@ export const leadSource = {
   OTHER: "Other",
 } as const;
 
-const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", trailingZeroDisplay: "stripIfInteger" });
 export const formatPaise = (paise: number) => rupees.format(paise / 100);
 /** For a text box: 49950 becomes "499.50". */
 export const paiseText = (paise: number | null | undefined) => (paise == null ? "" : paise % 100 ? (paise / 100).toFixed(2) : String(paise / 100));
