@@ -20,3 +20,2224 @@ model Setting {
 
   @@map("settings")
 }
+
+// ---------------------------------------------------------------------------
+// Staff access
+// ---------------------------------------------------------------------------
+
+enum StaffStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum AccessScope {
+  ALL
+  TEAM
+  OWN
+}
+
+model StaffUser {
+  id           BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId     String      @unique @default(uuid()) @map("public_id") @db.Char(36)
+  email        String      @unique @db.VarChar(254)
+  name         String      @db.VarChar(120)
+  phone        String?     @db.VarChar(16)
+  passwordHash String?     @map("password_hash") @db.VarChar(255)
+  status       StaffStatus @default(INVITED)
+  roleId       BigInt      @map("role_id") @db.UnsignedBigInt
+  managerId    BigInt?     @map("manager_id") @db.UnsignedBigInt
+  lastLoginAt  DateTime?   @map("last_login_at") @db.DateTime(3)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  role              Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  manager           StaffUser?           @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports           StaffUser[]          @relation("Reports")
+  modules           StaffModuleAccess[]
+  sessions          StaffSession[]
+  totp              StaffTotp?
+  recoveryCodes     StaffRecoveryCode[]
+  tokens            StaffToken[]
+  organisations     Organisation[]
+  reviews           OrganisationReview[]
+  dataRequests      DataRequest[]
+  approvals         ProductApproval[]
+  movements         StockMovement[]
+  recalls           Recall[]
+  importJobs        ImportJob[]
+  pageVersions      PageVersion[]
+  moderatedReviews  ProductReview[]
+  enquiries         Enquiry[]
+  quotes            Quote[]
+  orders            Order[]
+  orderHistory      OrderStatusHistory[]
+  orderNotes        OrderNote[]
+  bankTransfers     BankTransfer[]
+  requestedRefunds  Refund[]             @relation("RefundRequester")
+  decidedRefunds    Refund[]             @relation("RefundDecider")
+  returnRequests    ReturnRequest[]
+  inspections       ReturnInspection[]
+  grievances        Grievance[]
+  grievanceMessages GrievanceMessage[]
+
+  @@index([status])
+  @@map("staff_users")
+}
+
+model Role {
+  id                BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  key               String      @unique @db.VarChar(40)
+  name              String      @db.VarChar(80)
+  scope             AccessScope
+  /// When true, permissions apply only to modules assigned to the employee.
+  needsModules      Boolean     @map("needs_modules")
+  requiresTwoFactor Boolean     @map("requires_two_factor")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  staff       StaffUser[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+/// Filled by migrations from src/modules/access/catalogue.ts.
+model Permission {
+  id     BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  key    String @unique @db.VarChar(80)
+  module String @db.VarChar(40)
+  action String @db.VarChar(20)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       BigInt @map("role_id") @db.UnsignedBigInt
+  permissionId BigInt @map("permission_id") @db.UnsignedBigInt
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model StaffModuleAccess {
+  staffId BigInt @map("staff_id") @db.UnsignedBigInt
+  module  String @db.VarChar(40)
+
+  staff StaffUser @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, module])
+  @@map("staff_module_access")
+}
+
+// The staff and customer login tables below have identical columns, so one tested
+// implementation (src/modules/identity) serves both while the data stays separate.
+
+model StaffSession {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  ownerId     BigInt    @map("owner_id") @db.UnsignedBigInt
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  twoFactorAt DateTime? @map("two_factor_at") @db.DateTime(3)
+  ip          String?   @db.VarChar(45)
+  userAgent   String?   @map("user_agent") @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, revokedAt])
+  @@map("staff_sessions")
+}
+
+model StaffTotp {
+  ownerId         BigInt    @id @map("owner_id") @db.UnsignedBigInt
+  secretEncrypted String    @map("secret_encrypted") @db.VarChar(255)
+  confirmedAt     DateTime? @map("confirmed_at") @db.DateTime(3)
+  /// The time step of the last accepted code. A code cannot be used twice.
+  lastUsedStep    Int       @default(0) @map("last_used_step") @db.UnsignedInt
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("staff_totp")
+}
+
+model StaffRecoveryCode {
+  id       BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId  BigInt    @map("owner_id") @db.UnsignedBigInt
+  codeHash String    @map("code_hash") @db.Char(64)
+  usedAt   DateTime? @map("used_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, codeHash])
+  @@map("staff_recovery_codes")
+}
+
+/// Invitation and password reset links.
+model StaffToken {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId   BigInt    @map("owner_id") @db.UnsignedBigInt
+  purpose   String    @db.VarChar(30)
+  tokenHash String    @map("token_hash") @db.Char(64)
+  target    String?   @db.VarChar(254)
+  attempts  Int       @default(0) @db.UnsignedInt
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner StaffUser @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([ownerId, purpose])
+  @@map("staff_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Customers
+// ---------------------------------------------------------------------------
+
+enum CustomerStatus {
+  ACTIVE
+  DISABLED
+  ANONYMISED
+}
+
+model Customer {
+  id              BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String         @unique @default(uuid()) @map("public_id") @db.Char(36)
+  email           String         @unique @db.VarChar(254)
+  name            String         @db.VarChar(120)
+  phone           String?        @db.VarChar(16)
+  /// Equal to `phone` once verified, otherwise empty. Only verified numbers must be unique.
+  verifiedPhone   String?        @unique @map("verified_phone") @db.VarChar(16)
+  passwordHash    String?        @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime?      @map("email_verified_at") @db.DateTime(3)
+  status          CustomerStatus @default(ACTIVE)
+  lastLoginAt     DateTime?      @map("last_login_at") @db.DateTime(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  addresses     CustomerAddress[]
+  sessions      CustomerSession[]
+  totp          CustomerTotp?
+  recoveryCodes CustomerRecoveryCode[]
+  tokens        VerificationToken[]
+  memberships   OrganisationMember[]
+  consents      Consent[]
+  dataRequests  DataRequest[]
+  wishlist      WishlistItem[]
+  reviews       ProductReview[]
+  cart          Cart?
+  quotes        Quote[]
+  orders        Order[]
+  grievances    Grievance[]
+
+  @@index([phone])
+  @@map("customers")
+}
+
+model CustomerAddress {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  customerId BigInt   @map("customer_id") @db.UnsignedBigInt
+  name       String   @db.VarChar(120)
+  phone      String   @db.VarChar(16)
+  line1      String   @db.VarChar(200)
+  line2      String?  @db.VarChar(200)
+  city       String   @db.VarChar(100)
+  /// Two-digit GST state code, which decides the place of supply.
+  stateCode  String   @map("state_code") @db.Char(2)
+  pincode    String   @db.Char(6)
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_addresses")
+}
+
+model CustomerSession {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  ownerId     BigInt    @map("owner_id") @db.UnsignedBigInt
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  twoFactorAt DateTime? @map("two_factor_at") @db.DateTime(3)
+  ip          String?   @db.VarChar(45)
+  userAgent   String?   @map("user_agent") @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, revokedAt])
+  @@map("customer_sessions")
+}
+
+model CustomerTotp {
+  ownerId         BigInt    @id @map("owner_id") @db.UnsignedBigInt
+  secretEncrypted String    @map("secret_encrypted") @db.VarChar(255)
+  confirmedAt     DateTime? @map("confirmed_at") @db.DateTime(3)
+  lastUsedStep    Int       @default(0) @map("last_used_step") @db.UnsignedInt
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_totp")
+}
+
+model CustomerRecoveryCode {
+  id       BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId  BigInt    @map("owner_id") @db.UnsignedBigInt
+  codeHash String    @map("code_hash") @db.Char(64)
+  usedAt   DateTime? @map("used_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, codeHash])
+  @@map("customer_recovery_codes")
+}
+
+/// Email verification, password reset and phone codes.
+model VerificationToken {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerId   BigInt    @map("owner_id") @db.UnsignedBigInt
+  purpose   String    @db.VarChar(30)
+  tokenHash String    @map("token_hash") @db.Char(64)
+  target    String?   @db.VarChar(254)
+  attempts  Int       @default(0) @db.UnsignedInt
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([ownerId, purpose])
+  @@map("verification_tokens")
+}
+
+/// Failed logins and codes. Kept for unknown emails too, so a block does not reveal who has an account.
+model LoginThrottle {
+  keyHash      String    @id @map("key_hash") @db.Char(64)
+  failures     Int       @db.UnsignedInt
+  blockedUntil DateTime? @map("blocked_until") @db.DateTime(3)
+  updatedAt    DateTime  @map("updated_at") @db.DateTime(3)
+
+  @@index([updatedAt])
+  @@map("login_throttles")
+}
+
+// ---------------------------------------------------------------------------
+// Businesses
+// ---------------------------------------------------------------------------
+
+enum OrganisationStatus {
+  SUBMITTED
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum BusinessType {
+  RETAILER
+  PHARMACY
+  DISTRIBUTOR
+  CLINIC_OR_HOSPITAL
+  GYM_OR_FITNESS
+  ONLINE_SELLER
+  OTHER
+}
+
+enum MemberRole {
+  OWNER
+  BUYER
+}
+
+enum MemberStatus {
+  INVITED
+  ACTIVE
+}
+
+enum DocumentKind {
+  GST_CERTIFICATE
+  BUSINESS_REGISTRATION
+  TRADE_LICENCE
+  OTHER
+}
+
+model Organisation {
+  id              BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String             @unique @default(uuid()) @map("public_id") @db.Char(36)
+  legalName       String             @map("legal_name") @db.VarChar(200)
+  gstin           String             @db.Char(15)
+  /// Set on approval. The unique index stops two approved businesses sharing a GSTIN.
+  approvedGstin   String?            @unique @map("approved_gstin") @db.Char(15)
+  businessType    BusinessType       @map("business_type")
+  contactName     String             @map("contact_name") @db.VarChar(120)
+  contactPhone    String             @map("contact_phone") @db.VarChar(16)
+  status          OrganisationStatus @default(SUBMITTED)
+  assignedStaffId BigInt?            @map("assigned_staff_id") @db.UnsignedBigInt
+  /// Empty means the default wholesale list.
+  priceListId     BigInt?            @map("price_list_id") @db.UnsignedBigInt
+  submittedAt     DateTime           @default(now()) @map("submitted_at") @db.DateTime(3)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  assignedStaff StaffUser?             @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  priceList     PriceList?             @relation(fields: [priceListId], references: [id], onDelete: Restrict)
+  members       OrganisationMember[]
+  documents     OrganisationDocument[]
+  reviews       OrganisationReview[]
+  quotes        Quote[]
+  orders        Order[]
+
+  @@index([status, submittedAt])
+  @@index([assignedStaffId, status])
+  @@index([gstin])
+  @@map("organisations")
+}
+
+model OrganisationMember {
+  id             BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  organisationId BigInt       @map("organisation_id") @db.UnsignedBigInt
+  customerId     BigInt       @map("customer_id") @db.UnsignedBigInt
+  role           MemberRole
+  status         MemberStatus
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, customerId])
+  @@index([customerId, status])
+  @@map("organisation_members")
+}
+
+model OrganisationDocument {
+  id             BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  organisationId BigInt       @map("organisation_id") @db.UnsignedBigInt
+  kind           DocumentKind
+  fileName       String       @map("file_name") @db.VarChar(150)
+  mimeType       String       @map("mime_type") @db.VarChar(50)
+  sizeBytes      Int          @map("size_bytes") @db.UnsignedInt
+  sha256         String       @db.Char(64)
+  storageKey     String       @unique @map("storage_key") @db.VarChar(100)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@map("organisation_documents")
+}
+
+model OrganisationReview {
+  id             BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  organisationId BigInt             @map("organisation_id") @db.UnsignedBigInt
+  staffId        BigInt             @map("staff_id") @db.UnsignedBigInt
+  status         OrganisationStatus
+  /// Shown to the applicant.
+  note           String?            @db.VarChar(1000)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  staff        StaffUser    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, createdAt])
+  @@map("organisation_reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Privacy
+// ---------------------------------------------------------------------------
+
+enum ConsentPurpose {
+  TERMS
+  PRIVACY_POLICY
+  MARKETING_EMAIL
+  MARKETING_SMS
+}
+
+enum DataRequestType {
+  ACCESS
+  CORRECTION
+  DELETION
+}
+
+enum DataRequestStatus {
+  OPEN
+  COMPLETED
+  REJECTED
+}
+
+/// Append-only. The latest row for a purpose is the current choice.
+model Consent {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  customerId BigInt         @map("customer_id") @db.UnsignedBigInt
+  purpose    ConsentPurpose
+  granted    Boolean
+  /// Version of the text the person agreed to.
+  version    String         @db.VarChar(20)
+  source     String         @db.VarChar(40)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, purpose, id])
+  @@map("consents")
+}
+
+model DataRequest {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String            @unique @default(uuid()) @map("public_id") @db.Char(36)
+  customerId  BigInt            @map("customer_id") @db.UnsignedBigInt
+  type        DataRequestType
+  details     String?           @db.VarChar(1000)
+  status      DataRequestStatus @default(OPEN)
+  /// What was done, shown to the customer.
+  resolution  String?           @db.VarChar(1000)
+  handledById BigInt?           @map("handled_by_id") @db.UnsignedBigInt
+  dueAt       DateTime          @map("due_at") @db.DateTime(3)
+  resolvedAt  DateTime?         @map("resolved_at") @db.DateTime(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer  Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  handledBy StaffUser? @relation(fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@index([customerId])
+  @@map("data_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
+
+enum ActorType {
+  STAFF
+  CUSTOMER
+  ANONYMOUS
+  SYSTEM
+}
+
+/// Append-only. The API's database account can add and read rows, never change or delete them.
+/// There are no foreign keys, so nothing else can block or cascade into this table.
+model AuditLog {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  actorType  ActorType @map("actor_type")
+  actorId    String?   @map("actor_id") @db.Char(36)
+  action     String    @db.VarChar(80)
+  entityType String    @map("entity_type") @db.VarChar(40)
+  entityId   String?   @map("entity_id") @db.VarChar(40)
+  changes    Json?
+  requestId  String?   @map("request_id") @db.VarChar(40)
+  ip         String?   @db.VarChar(45)
+  userAgent  String?   @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([entityType, entityId, id])
+  @@index([actorType, actorId, id])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------------
+
+enum BrandOwnership {
+  OWNED
+  THIRD_PARTY
+}
+
+enum ProductStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+model Brand {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String         @unique @default(uuid()) @map("public_id") @db.Char(36)
+  name       String         @unique @db.VarChar(120)
+  slug       String         @unique @db.VarChar(140)
+  ownership  BrandOwnership
+  archivedAt DateTime?      @map("archived_at") @db.DateTime(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  products Product[]
+
+  @@map("brands")
+}
+
+model Category {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  parentId        BigInt?   @map("parent_id") @db.UnsignedBigInt
+  name            String    @db.VarChar(120)
+  slug            String    @unique @db.VarChar(140)
+  position        Int       @default(0)
+  /// Shelf life limits for this category. Empty means the general setting.
+  minShelfPercent Int?      @map("min_shelf_percent") @db.UnsignedTinyInt
+  minShelfDays    Int?      @map("min_shelf_days") @db.UnsignedSmallInt
+  archivedAt      DateTime? @map("archived_at") @db.DateTime(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  parent   Category?         @relation("Tree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[]        @relation("Tree")
+  products ProductCategory[]
+
+  @@map("categories")
+}
+
+model Product {
+  id             BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String        @unique @default(uuid()) @map("public_id") @db.Char(36)
+  name           String        @db.VarChar(200)
+  slug           String        @unique @db.VarChar(220)
+  brandId        BigInt        @map("brand_id") @db.UnsignedBigInt
+  /// Copy of the brand name, so one index covers the whole search.
+  brandName      String        @map("brand_name") @db.VarChar(120)
+  classId        BigInt        @map("class_id") @db.UnsignedBigInt
+  taxClassId     BigInt?       @map("tax_class_id") @db.UnsignedBigInt
+  status         ProductStatus @default(DRAFT)
+  summary        String?       @db.VarChar(300)
+  description    String?       @db.Text
+  searchKeywords String?       @map("search_keywords") @db.VarChar(500)
+  /// Raised on every change. A save based on an older number is refused.
+  version        Int           @default(1) @db.UnsignedInt
+  publishedAt    DateTime?     @map("published_at") @db.DateTime(3)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  brand           Brand               @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  regulatoryClass RegulatoryClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
+  taxClass        TaxClass?           @relation(fields: [taxClassId], references: [id], onDelete: Restrict)
+  categories      ProductCategory[]
+  variants        ProductVariant[]
+  media           ProductMedia[]
+  compliance      ProductCompliance?
+  nutrients       ProductNutrient[]
+  ingredients     ProductIngredient[]
+  documents       ProductDocument[]
+  approvals       ProductApproval[]
+  wishlistItems   WishlistItem[]
+  reviews         ProductReview[]
+  enquiries       Enquiry[]
+
+  @@index([status, name])
+  @@fulltext([name, brandName, searchKeywords])
+  @@map("products")
+}
+
+model ProductCategory {
+  productId  BigInt @map("product_id") @db.UnsignedBigInt
+  categoryId BigInt @map("category_id") @db.UnsignedBigInt
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
+  @@map("product_categories")
+}
+
+model ProductVariant {
+  id                   BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId             String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  productId            BigInt    @map("product_id") @db.UnsignedBigInt
+  sku                  String    @unique @db.VarChar(60)
+  barcode              String?   @unique @db.VarChar(20)
+  /// What tells this variant apart, such as "1 kg, Chocolate".
+  name                 String    @db.VarChar(120)
+  netQuantity          String    @map("net_quantity") @db.VarChar(60)
+  weightGrams          Int       @map("weight_grams") @db.UnsignedInt
+  /// Current MRP, used for new batches. Each batch keeps the MRP printed on it.
+  mrpPaise             Int       @map("mrp_paise") @db.UnsignedInt
+  wholesaleMinQuantity Int       @default(1) @map("wholesale_min_quantity") @db.UnsignedInt
+  wholesaleMultiple    Int       @default(1) @map("wholesale_multiple") @db.UnsignedInt
+  lowStockLevel        Int       @default(10) @map("low_stock_level") @db.UnsignedInt
+  position             Int       @default(0)
+  archivedAt           DateTime? @map("archived_at") @db.DateTime(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  product         Product                 @relation(fields: [productId], references: [id], onDelete: Restrict)
+  attributeValues VariantAttributeValue[]
+  prices          PriceListItem[]
+  batches         Batch[]
+  cartItems       CartItem[]
+  quoteItems      QuoteItem[]
+  orderItems      OrderItem[]
+
+  @@index([productId, position])
+  @@map("product_variants")
+}
+
+/// Something variants differ in, such as Flavour.
+model Attribute {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  name      String   @unique @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  values AttributeValue[]
+
+  @@map("attributes")
+}
+
+model AttributeValue {
+  id          BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String @unique @default(uuid()) @map("public_id") @db.Char(36)
+  attributeId BigInt @map("attribute_id") @db.UnsignedBigInt
+  value       String @db.VarChar(80)
+
+  attribute Attribute               @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variants  VariantAttributeValue[]
+
+  @@unique([attributeId, value])
+  @@map("attribute_values")
+}
+
+model VariantAttributeValue {
+  variantId BigInt @map("variant_id") @db.UnsignedBigInt
+  valueId   BigInt @map("value_id") @db.UnsignedBigInt
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  value   AttributeValue @relation(fields: [valueId], references: [id], onDelete: Restrict)
+
+  @@id([variantId, valueId])
+  @@map("variant_attribute_values")
+}
+
+model ProductMedia {
+  productId BigInt @map("product_id") @db.UnsignedBigInt
+  assetId   BigInt @map("asset_id") @db.UnsignedBigInt
+  position  Int    @default(0)
+
+  product Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  asset   MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@id([productId, assetId])
+  @@map("product_media")
+}
+
+enum ImportStatus {
+  READY
+  APPLIED
+  CANCELLED
+}
+
+/// A checked import file. Nothing reaches the catalogue until someone applies it.
+model ImportJob {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  fileName    String       @map("file_name") @db.VarChar(150)
+  status      ImportStatus @default(READY)
+  rows        Json
+  rowCount    Int          @map("row_count") @db.UnsignedInt
+  errorCount  Int          @map("error_count") @db.UnsignedInt
+  createdById BigInt       @map("created_by_id") @db.UnsignedBigInt
+  appliedAt   DateTime?    @map("applied_at") @db.DateTime(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  createdBy StaffUser @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@map("import_jobs")
+}
+
+// ---------------------------------------------------------------------------
+// Compliance
+// ---------------------------------------------------------------------------
+
+enum RequirementKind {
+  FIELD
+  DOCUMENT
+}
+
+enum ProductDocumentKind {
+  FSSAI_LICENCE
+  AYUSH_LICENCE
+  LAB_REPORT
+  LABEL_ARTWORK
+  IMPORT_LICENCE
+  OTHER
+}
+
+enum ApprovalDecision {
+  SUBMITTED
+  APPROVED
+  RETURNED
+  ARCHIVED
+  RESTORED
+}
+
+model RegulatoryClass {
+  id     BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
+  key    String  @unique @db.VarChar(40)
+  name   String  @db.VarChar(80)
+  /// Uses the green accent in the store.
+  herbal Boolean @default(false)
+
+  requirements ClassRequirement[]
+  products     Product[]
+
+  @@map("regulatory_classes")
+}
+
+/// What a product of this class needs before it can be published. Data, so the adviser's changes need no developer.
+model ClassRequirement {
+  classId BigInt          @map("class_id") @db.UnsignedBigInt
+  kind    RequirementKind
+  key     String          @db.VarChar(40)
+
+  regulatoryClass RegulatoryClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([classId, kind, key])
+  @@map("class_requirements")
+}
+
+model ProductCompliance {
+  productId           BigInt   @id @map("product_id") @db.UnsignedBigInt
+  usage               String?  @db.Text
+  warnings            String?  @db.Text
+  allergens           String?  @db.VarChar(500)
+  storage             String?  @db.VarChar(500)
+  bestBefore          String?  @map("best_before") @db.VarChar(200)
+  servingSize         String?  @map("serving_size") @db.VarChar(60)
+  licenceNumber       String?  @map("licence_number") @db.VarChar(60)
+  manufacturerName    String?  @map("manufacturer_name") @db.VarChar(200)
+  manufacturerAddress String?  @map("manufacturer_address") @db.VarChar(500)
+  marketerName        String?  @map("marketer_name") @db.VarChar(200)
+  marketerAddress     String?  @map("marketer_address") @db.VarChar(500)
+  /// ISO country code.
+  countryOfOrigin     String?  @map("country_of_origin") @db.Char(2)
+  /// Schedule E(1) products need a prescription and cannot be sold here (A-011). Empty until someone has checked.
+  containsScheduleE1  Boolean? @map("contains_schedule_e1")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([countryOfOrigin])
+  @@map("product_compliance")
+}
+
+model ProductNutrient {
+  productId  BigInt  @map("product_id") @db.UnsignedBigInt
+  position   Int
+  name       String  @db.VarChar(80)
+  per100     String? @map("per_100") @db.VarChar(30)
+  perServing String? @map("per_serving") @db.VarChar(30)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, position])
+  @@map("product_nutrients")
+}
+
+model ProductIngredient {
+  productId BigInt  @map("product_id") @db.UnsignedBigInt
+  position  Int
+  name      String  @db.VarChar(160)
+  quantity  String? @db.VarChar(40)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, position])
+  @@map("product_ingredients")
+}
+
+model ProductDocument {
+  id         BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String              @unique @default(uuid()) @map("public_id") @db.Char(36)
+  productId  BigInt              @map("product_id") @db.UnsignedBigInt
+  kind       ProductDocumentKind
+  fileName   String              @map("file_name") @db.VarChar(150)
+  mimeType   String              @map("mime_type") @db.VarChar(50)
+  sizeBytes  Int                 @map("size_bytes") @db.UnsignedInt
+  sha256     String              @db.Char(64)
+  storageKey String              @unique @map("storage_key") @db.VarChar(100)
+  expiresOn  DateTime?           @map("expires_on") @db.Date
+  createdAt  DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_documents")
+}
+
+/// Append-only history of the review steps.
+model ProductApproval {
+  id        BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  productId BigInt           @map("product_id") @db.UnsignedBigInt
+  staffId   BigInt           @map("staff_id") @db.UnsignedBigInt
+  decision  ApprovalDecision
+  note      String?          @db.VarChar(1000)
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  product Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  staff   StaffUser @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@map("product_approvals")
+}
+
+// ---------------------------------------------------------------------------
+// Pricing and tax
+// ---------------------------------------------------------------------------
+
+enum PriceListKind {
+  RETAIL
+  WHOLESALE
+}
+
+enum DiscountKind {
+  PERCENT
+  AMOUNT
+}
+
+enum Audience {
+  ALL
+  RETAIL
+  BUSINESS
+}
+
+/// Retail prices include GST. Wholesale prices do not (D-030).
+model PriceList {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String         @unique @default(uuid()) @map("public_id") @db.Char(36)
+  name       String         @unique @db.VarChar(120)
+  kind       PriceListKind
+  /// Holds the kind for the default list and is empty otherwise, so the unique index allows one default of each kind.
+  defaultFor PriceListKind? @unique @map("default_for")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  items         PriceListItem[]
+  organisations Organisation[]
+
+  @@map("price_lists")
+}
+
+model PriceListItem {
+  id          BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  priceListId BigInt @map("price_list_id") @db.UnsignedBigInt
+  variantId   BigInt @map("variant_id") @db.UnsignedBigInt
+  minQuantity Int    @map("min_quantity") @db.UnsignedInt
+  pricePaise  Int    @map("price_paise") @db.UnsignedInt
+
+  priceList PriceList      @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([priceListId, variantId, minQuantity])
+  @@index([variantId])
+  @@map("price_list_items")
+}
+
+/// PERCENT values are in basis points and AMOUNT values in paise.
+model Discount {
+  id         BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  name       String       @db.VarChar(120)
+  kind       DiscountKind
+  value      Int          @db.UnsignedInt
+  audience   Audience
+  /// At most one target. No target means the whole store.
+  brandId    BigInt?      @map("brand_id") @db.UnsignedBigInt
+  categoryId BigInt?      @map("category_id") @db.UnsignedBigInt
+  productId  BigInt?      @map("product_id") @db.UnsignedBigInt
+  startsAt   DateTime     @map("starts_at") @db.DateTime(3)
+  endsAt     DateTime?    @map("ends_at") @db.DateTime(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([startsAt, endsAt])
+  @@map("discounts")
+}
+
+model Coupon {
+  id               BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId         String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  code             String       @unique @db.VarChar(40)
+  kind             DiscountKind
+  value            Int          @db.UnsignedInt
+  audience         Audience
+  minOrderPaise    Int          @default(0) @map("min_order_paise") @db.UnsignedInt
+  maxDiscountPaise Int?         @map("max_discount_paise") @db.UnsignedInt
+  usageLimit       Int?         @map("usage_limit") @db.UnsignedInt
+  perCustomerLimit Int?         @map("per_customer_limit") @db.UnsignedInt
+  usedCount        Int          @default(0) @map("used_count") @db.UnsignedInt
+  startsAt         DateTime     @map("starts_at") @db.DateTime(3)
+  endsAt           DateTime?    @map("ends_at") @db.DateTime(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  redemptions CouponRedemption[]
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  couponId    BigInt   @map("coupon_id") @db.UnsignedBigInt
+  /// The customer's public ID, or a hash of a guest's phone number.
+  customerKey String   @map("customer_key") @db.VarChar(64)
+  /// The order this use belongs to. A coupon counts once per order.
+  reference   String   @db.VarChar(40)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
+
+  @@unique([couponId, reference])
+  @@index([couponId, customerKey])
+  @@map("coupon_redemptions")
+}
+
+model TaxClass {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  name      String   @db.VarChar(120)
+  hsnCode   String   @unique @map("hsn_code") @db.VarChar(8)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  rates    TaxRate[]
+  products Product[]
+
+  @@map("tax_classes")
+}
+
+model TaxRate {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  taxClassId      BigInt    @map("tax_class_id") @db.UnsignedBigInt
+  /// 1800 means 18%.
+  rateBasisPoints Int       @map("rate_basis_points") @db.UnsignedInt
+  startsOn        DateTime  @map("starts_on") @db.Date
+  /// The last day the rate applies. Empty means until further notice.
+  endsOn          DateTime? @map("ends_on") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  taxClass TaxClass @relation(fields: [taxClassId], references: [id], onDelete: Restrict)
+
+  @@unique([taxClassId, startsOn])
+  @@map("tax_rates")
+}
+
+// ---------------------------------------------------------------------------
+// Stock
+// ---------------------------------------------------------------------------
+
+enum BatchStatus {
+  ACTIVE
+  BLOCKED
+  RECALLED
+}
+
+enum MovementType {
+  RECEIPT
+  SALE
+  RETURN
+  ADJUSTMENT
+  DAMAGE
+}
+
+enum ReservationStatus {
+  ACTIVE
+  CONFIRMED
+  /// The units were dispatched.
+  USED
+  RELEASED
+  EXPIRED
+}
+
+model Warehouse {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId String @unique @default(uuid()) @map("public_id") @db.Char(36)
+  code     String @unique @db.VarChar(20)
+  name     String @db.VarChar(120)
+
+  levels StockLevel[]
+
+  @@map("warehouses")
+}
+
+model Batch {
+  id             BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String      @unique @default(uuid()) @map("public_id") @db.Char(36)
+  variantId      BigInt      @map("variant_id") @db.UnsignedBigInt
+  batchNumber    String      @map("batch_number") @db.VarChar(60)
+  manufacturedOn DateTime    @map("manufactured_on") @db.Date
+  expiresOn      DateTime    @map("expires_on") @db.Date
+  /// The last day this batch may be sold, from the shelf life rules (INV-4). Worked out again when a rule changes.
+  sellUntil      DateTime    @map("sell_until") @db.Date
+  mrpPaise       Int         @map("mrp_paise") @db.UnsignedInt
+  status         BatchStatus @default(ACTIVE)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  levels  StockLevel[]
+  recalls Recall[]
+
+  @@unique([variantId, batchNumber])
+  @@index([variantId, status, expiresOn])
+  @@index([expiresOn])
+  @@map("batches")
+}
+
+model StockLevel {
+  id          BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  batchId     BigInt @map("batch_id") @db.UnsignedBigInt
+  warehouseId BigInt @map("warehouse_id") @db.UnsignedBigInt
+  onHand      Int    @default(0) @map("on_hand")
+  reserved    Int    @default(0)
+
+  batch        Batch              @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  movements    StockMovement[]
+  reservations StockReservation[]
+  orderBatches OrderItemBatch[]
+  inspections  ReturnInspection[]
+
+  @@unique([batchId, warehouseId])
+  @@map("stock_levels")
+}
+
+/// Append-only. The sum of a level's movements is its on-hand quantity.
+model StockMovement {
+  id        BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  levelId   BigInt       @map("level_id") @db.UnsignedBigInt
+  type      MovementType
+  /// Positive adds stock, negative removes it.
+  quantity  Int
+  reason    String?      @db.VarChar(500)
+  reference String?      @db.VarChar(60)
+  /// Empty for changes made by the system.
+  staffId   BigInt?      @map("staff_id") @db.UnsignedBigInt
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  level StockLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  staff StaffUser? @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([levelId, id])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+model StockReservation {
+  id        BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  /// The checkout or order that holds the stock.
+  reference String            @db.VarChar(40)
+  levelId   BigInt            @map("level_id") @db.UnsignedBigInt
+  quantity  Int               @db.UnsignedInt
+  status    ReservationStatus @default(ACTIVE)
+  expiresAt DateTime          @map("expires_at") @db.DateTime(3)
+  createdAt DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  level StockLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+
+  @@unique([reference, levelId])
+  @@index([status, expiresAt])
+  @@map("stock_reservations")
+}
+
+model Recall {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  batchId   BigInt   @map("batch_id") @db.UnsignedBigInt
+  reason    String   @db.VarChar(1000)
+  staffId   BigInt   @map("staff_id") @db.UnsignedBigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  batch Batch     @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  staff StaffUser @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@map("recalls")
+}
+
+// ---------------------------------------------------------------------------
+// Website content
+// ---------------------------------------------------------------------------
+
+enum PageKind {
+  HOME
+  PAGE
+  POLICY
+  ARTICLE
+}
+
+enum MenuPlace {
+  HEADER
+  FOOTER
+}
+
+model MediaAsset {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId   String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  storageKey String    @unique @map("storage_key") @db.VarChar(200)
+  /// Address the browser loads the image from.
+  url        String    @db.VarChar(500)
+  fileName   String    @map("file_name") @db.VarChar(150)
+  mimeType   String    @map("mime_type") @db.VarChar(50)
+  sizeBytes  Int       @map("size_bytes") @db.UnsignedInt
+  width      Int       @db.UnsignedInt
+  height     Int       @db.UnsignedInt
+  /// Describes the image for people who cannot see it.
+  alt        String    @db.VarChar(300)
+  archivedAt DateTime? @map("archived_at") @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  products   ProductMedia[]
+  banners    Banner[]
+  pageCovers PageVersion[]
+
+  @@index([createdAt])
+  @@map("media_assets")
+}
+
+/// Pages, policies and articles share one way of drafting, scheduling and publishing.
+model Page {
+  id                 BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId           String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  kind               PageKind
+  slug               String    @unique @db.VarChar(160)
+  /// The version visitors see. Empty means the page is not public.
+  publishedVersionId BigInt?   @unique @map("published_version_id") @db.UnsignedBigInt
+  publishedAt        DateTime? @map("published_at") @db.DateTime(3)
+  scheduledVersionId BigInt?   @unique @map("scheduled_version_id") @db.UnsignedBigInt
+  scheduledAt        DateTime? @map("scheduled_at") @db.DateTime(3)
+  archivedAt         DateTime? @map("archived_at") @db.DateTime(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  versions         PageVersion[] @relation("Versions")
+  publishedVersion PageVersion?  @relation("Published", fields: [publishedVersionId], references: [id], onDelete: Restrict)
+  scheduledVersion PageVersion?  @relation("Scheduled", fields: [scheduledVersionId], references: [id], onDelete: Restrict)
+
+  @@index([kind, publishedAt])
+  @@index([scheduledAt])
+  @@map("pages")
+}
+
+/// Every save adds a version. Versions are never changed, so any of them can be restored.
+model PageVersion {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  pageId         BigInt   @map("page_id") @db.UnsignedBigInt
+  number         Int      @db.UnsignedInt
+  title          String   @db.VarChar(200)
+  excerpt        String?  @db.VarChar(400)
+  seoTitle       String?  @map("seo_title") @db.VarChar(70)
+  seoDescription String?  @map("seo_description") @db.VarChar(170)
+  coverId        BigInt?  @map("cover_id") @db.UnsignedBigInt
+  /// Safe content blocks, checked by the API. Never HTML.
+  blocks         Json
+  /// Empty for the starter pages.
+  staffId        BigInt?  @map("staff_id") @db.UnsignedBigInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  page        Page        @relation("Versions", fields: [pageId], references: [id], onDelete: Restrict)
+  publishedOn Page?       @relation("Published")
+  scheduledOn Page?       @relation("Scheduled")
+  cover       MediaAsset? @relation(fields: [coverId], references: [id], onDelete: Restrict)
+  staff       StaffUser?  @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@unique([pageId, number])
+  @@map("page_versions")
+}
+
+model MenuItem {
+  id       BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  place    MenuPlace
+  parentId BigInt?   @map("parent_id") @db.UnsignedBigInt
+  label    String    @db.VarChar(80)
+  href     String    @db.VarChar(300)
+  position Int       @default(0)
+
+  parent   MenuItem?  @relation("MenuTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children MenuItem[] @relation("MenuTree")
+
+  @@index([place, position])
+  @@map("menu_items")
+}
+
+model Banner {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  title     String    @db.VarChar(120)
+  text      String?   @db.VarChar(300)
+  linkLabel String?   @map("link_label") @db.VarChar(60)
+  href      String?   @db.VarChar(300)
+  assetId   BigInt?   @map("asset_id") @db.UnsignedBigInt
+  position  Int       @default(0)
+  published Boolean   @default(false)
+  startsAt  DateTime? @map("starts_at") @db.DateTime(3)
+  endsAt    DateTime? @map("ends_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  asset MediaAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@map("banners")
+}
+
+model Popup {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String    @unique @default(uuid()) @map("public_id") @db.Char(36)
+  title     String    @db.VarChar(120)
+  text      String    @db.VarChar(500)
+  linkLabel String?   @map("link_label") @db.VarChar(60)
+  href      String?   @db.VarChar(300)
+  published Boolean   @default(false)
+  startsAt  DateTime? @map("starts_at") @db.DateTime(3)
+  endsAt    DateTime? @map("ends_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("popups")
+}
+
+model Faq {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  topic     String   @db.VarChar(80)
+  question  String   @db.VarChar(300)
+  answer    String   @db.Text
+  position  Int      @default(0)
+  published Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([published, topic, position])
+  @@map("faqs")
+}
+
+model Redirect {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  fromPath  String   @unique @map("from_path") @db.VarChar(300)
+  toPath    String   @map("to_path") @db.VarChar(300)
+  permanent Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@map("redirects")
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+}
+
+/// Newsletter sign-ups. Only confirmed addresses receive anything.
+model NewsletterSubscriber {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  email          String           @unique @db.VarChar(254)
+  status         SubscriberStatus @default(PENDING)
+  /// Text version the person agreed to.
+  consentVersion String           @map("consent_version") @db.VarChar(40)
+  confirmedAt    DateTime?        @map("confirmed_at") @db.DateTime(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("newsletter_subscribers")
+}
+
+// ---------------------------------------------------------------------------
+// Worker
+// ---------------------------------------------------------------------------
+
+/// The latest run of each regular job, so only one worker does it and staff can see when it last worked.
+model JobRun {
+  name       String    @id @db.VarChar(60)
+  startedAt  DateTime  @map("started_at") @db.DateTime(3)
+  finishedAt DateTime? @map("finished_at") @db.DateTime(3)
+  result     Json?
+
+  @@map("job_runs")
+}
+
+/// Phase 4: storefront
+
+model WishlistItem {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  customerId BigInt   @map("customer_id") @db.UnsignedBigInt
+  productId  BigInt   @map("product_id") @db.UnsignedBigInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@map("wishlist_items")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Written by someone who bought the product. Shown only after a person has approved it.
+model ProductReview {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId    String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  productId   BigInt       @map("product_id") @db.UnsignedBigInt
+  customerId  BigInt       @map("customer_id") @db.UnsignedBigInt
+  /// The name shown with the review, chosen by the customer.
+  authorName  String       @map("author_name") @db.VarChar(60)
+  rating      Int          @db.UnsignedTinyInt
+  title       String?      @db.VarChar(120)
+  body        String       @db.VarChar(2000)
+  status      ReviewStatus @default(PENDING)
+  moderatorId BigInt?      @map("moderator_id") @db.UnsignedBigInt
+  moderatedAt DateTime?    @map("moderated_at") @db.DateTime(3)
+  /// Why it was rejected, for staff.
+  note        String?      @db.VarChar(500)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  customer  Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  moderator StaffUser? @relation(fields: [moderatorId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, customerId])
+  @@index([status, createdAt])
+  @@index([productId, status])
+  @@map("product_reviews")
+}
+
+enum EnquiryKind {
+  CONTACT
+  PRODUCT
+  FEEDBACK
+}
+
+/// What someone sent through a form in the store. Phase 6 turns these into leads.
+model Enquiry {
+  id              BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String      @unique @default(uuid()) @map("public_id") @db.Char(36)
+  kind            EnquiryKind
+  name            String      @db.VarChar(120)
+  email           String      @db.VarChar(254)
+  phone           String?     @db.VarChar(16)
+  message         String      @db.VarChar(3000)
+  productId       BigInt?     @map("product_id") @db.UnsignedBigInt
+  assignedStaffId BigInt?     @map("assigned_staff_id") @db.UnsignedBigInt
+  answeredAt      DateTime?   @map("answered_at") @db.DateTime(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  product       Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  assignedStaff StaffUser? @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+
+  @@index([answeredAt, createdAt])
+  @@index([email])
+  @@map("enquiries")
+}
+
+/// A visitor's or a customer's cart. Prices are never saved here: they are worked out again every time.
+model Cart {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  /// Hash of the visitor's cart cookie. Empty for a customer's cart.
+  tokenHash  String?  @unique @map("token_hash") @db.Char(64)
+  customerId BigInt?  @unique @map("customer_id") @db.UnsignedBigInt
+  couponCode String?  @map("coupon_code") @db.VarChar(40)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer Customer?  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items    CartItem[]
+
+  @@index([updatedAt])
+  @@map("carts")
+}
+
+model CartItem {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  cartId    BigInt   @map("cart_id") @db.UnsignedBigInt
+  variantId BigInt   @map("variant_id") @db.UnsignedBigInt
+  quantity  Int      @db.UnsignedInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, variantId])
+  @@map("cart_items")
+}
+
+enum QuoteStatus {
+  REQUESTED
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+model Quote {
+  id              BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String      @unique @default(uuid()) @map("public_id") @db.Char(36)
+  number          String      @unique @db.VarChar(20)
+  organisationId  BigInt      @map("organisation_id") @db.UnsignedBigInt
+  customerId      BigInt      @map("customer_id") @db.UnsignedBigInt
+  assignedStaffId BigInt?     @map("assigned_staff_id") @db.UnsignedBigInt
+  status          QuoteStatus @default(REQUESTED)
+  /// Delivery address, copied when the quote was asked for.
+  address         Json
+  buyerNote       String?     @map("buyer_note") @db.VarChar(1000)
+  staffNote       String?     @map("staff_note") @db.VarChar(1000)
+  /// Without GST. Empty until staff have set it.
+  shippingPaise   Int?        @map("shipping_paise") @db.UnsignedInt
+  /// The last day on which the quote can be accepted.
+  validUntil      DateTime?   @map("valid_until") @db.Date
+  sentAt          DateTime?   @map("sent_at") @db.DateTime(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  organisation  Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  customer      Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  assignedStaff StaffUser?   @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  items         QuoteItem[]
+  order         Order?
+
+  @@index([status, createdAt])
+  @@index([assignedStaffId, status])
+  @@index([organisationId, createdAt])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id             BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  quoteId        BigInt @map("quote_id") @db.UnsignedBigInt
+  variantId      BigInt @map("variant_id") @db.UnsignedBigInt
+  quantity       Int    @db.UnsignedInt
+  /// The buyer's normal price without GST when the quote was asked for.
+  listPricePaise Int    @map("list_price_paise") @db.UnsignedInt
+  /// The offered price without GST.
+  unitPricePaise Int    @map("unit_price_paise") @db.UnsignedInt
+
+  quote   Quote          @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@unique([quoteId, variantId])
+  @@map("quote_items")
+}
+
+/// Permitted steps are in src/modules/orders/status.ts.
+enum OrderStatus {
+  /// Waiting for payment, or for the phone code of a cash order. Stock is held until `reserved_until`.
+  PENDING
+  CONFIRMED
+  DISPATCHED
+  DELIVERED
+  /// The courier brought it back.
+  UNDELIVERED
+  CANCELLED
+  /// Not paid or not confirmed in time.
+  EXPIRED
+}
+
+enum PaymentMethod {
+  ONLINE
+  COD
+  BANK_TRANSFER
+}
+
+/// Amounts and product details are copies made when the order was placed, and never follow later changes.
+model Order {
+  id              BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String        @unique @default(uuid()) @map("public_id") @db.Char(36)
+  /// Shown to people. Random, so it does not reveal how many orders there are.
+  number          String        @unique @db.VarChar(20)
+  /// Empty for a guest.
+  customerId      BigInt?       @map("customer_id") @db.UnsignedBigInt
+  organisationId  BigInt?       @map("organisation_id") @db.UnsignedBigInt
+  quoteId         BigInt?       @unique @map("quote_id") @db.UnsignedBigInt
+  assignedStaffId BigInt?       @map("assigned_staff_id") @db.UnsignedBigInt
+  status          OrderStatus   @default(PENDING)
+  paymentMethod   PaymentMethod @map("payment_method")
+  email           String        @db.VarChar(254)
+  phone           String        @db.VarChar(16)
+  /// GSTIN and name of a business buyer.
+  gstin           String?       @db.Char(15)
+  businessName    String?       @map("business_name") @db.VarChar(200)
+  /// Two-digit GST state codes. The sending state is set at dispatch.
+  placeOfSupply   String        @map("place_of_supply") @db.Char(2)
+  /// Whether item prices include GST (retail) or not (business).
+  taxIncluded     Boolean       @map("tax_included")
+  /// Items at their selling price, before the coupon.
+  subtotalPaise   Int           @map("subtotal_paise") @db.UnsignedInt
+  couponCode      String?       @map("coupon_code") @db.VarChar(40)
+  couponPaise     Int           @default(0) @map("coupon_paise") @db.UnsignedInt
+  /// With or without GST, in the same way as item prices.
+  shippingPaise   Int           @default(0) @map("shipping_paise") @db.UnsignedInt
+  shippingTaxRate Int           @default(0) @map("shipping_tax_rate") @db.UnsignedInt
+  /// All GST in the order, on items and shipping.
+  taxPaise        Int           @map("tax_paise") @db.UnsignedInt
+  /// What the buyer pays.
+  totalPaise      Int           @map("total_paise") @db.UnsignedInt
+  buyerNote       String?       @map("buyer_note") @db.VarChar(500)
+  /// The name this order's held stock is saved under.
+  reservationRef  String        @unique @map("reservation_ref") @db.VarChar(40)
+  reservedUntil   DateTime?     @map("reserved_until") @db.DateTime(3)
+  codeHash        String?       @map("code_hash") @db.Char(64)
+  codeExpiresAt   DateTime?     @map("code_expires_at") @db.DateTime(3)
+  codeAttempts    Int           @default(0) @map("code_attempts") @db.UnsignedInt
+  /// Staff must look at this order, for example after a late payment.
+  attention       String?       @db.VarChar(300)
+  cancelReason    String?       @map("cancel_reason") @db.VarChar(500)
+  confirmedAt     DateTime?     @map("confirmed_at") @db.DateTime(3)
+  dispatchedAt    DateTime?     @map("dispatched_at") @db.DateTime(3)
+  deliveredAt     DateTime?     @map("delivered_at") @db.DateTime(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer      Customer?            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  organisation  Organisation?        @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  quote         Quote?               @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  assignedStaff StaffUser?           @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+  addresses     OrderAddress[]
+  history       OrderStatusHistory[]
+  notes         OrderNote[]
+  payment       Payment?
+  bankTransfers BankTransfer[]
+  refunds       Refund[]
+  shipments     Shipment[]
+  returns       ReturnRequest[]
+  invoice       Invoice?
+  creditNotes   CreditNote[]
+  grievances    Grievance[]
+
+  @@index([status, createdAt])
+  @@index([customerId, createdAt])
+  @@index([organisationId, createdAt])
+  @@index([assignedStaffId, status])
+  @@index([status, reservedUntil])
+  @@index([email])
+  @@index([phone])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId       String @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId        BigInt @map("order_id") @db.UnsignedBigInt
+  variantId      BigInt @map("variant_id") @db.UnsignedBigInt
+  productName    String @map("product_name") @db.VarChar(200)
+  variantName    String @map("variant_name") @db.VarChar(120)
+  sku            String @db.VarChar(60)
+  hsnCode        String @map("hsn_code") @db.VarChar(8)
+  quantity       Int    @db.UnsignedInt
+  weightGrams    Int    @map("weight_grams") @db.UnsignedInt
+  mrpPaise       Int    @map("mrp_paise") @db.UnsignedInt
+  unitPricePaise Int    @map("unit_price_paise") @db.UnsignedInt
+  /// This item's share of the coupon.
+  couponPaise    Int    @default(0) @map("coupon_paise") @db.UnsignedInt
+  taxRate        Int    @map("tax_rate") @db.UnsignedInt
+  taxablePaise   Int    @map("taxable_paise") @db.UnsignedInt
+  taxPaise       Int    @map("tax_paise") @db.UnsignedInt
+  /// Taxable amount and GST together.
+  totalPaise     Int    @map("total_paise") @db.UnsignedInt
+
+  order       Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  variant     ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  batches     OrderItemBatch[]
+  returnItems ReturnItem[]
+
+  @@unique([orderId, variantId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+enum AddressKind {
+  SHIPPING
+  BILLING
+}
+
+model OrderAddress {
+  id        BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  orderId   BigInt      @map("order_id") @db.UnsignedBigInt
+  kind      AddressKind
+  name      String      @db.VarChar(120)
+  phone     String      @db.VarChar(16)
+  line1     String      @db.VarChar(200)
+  line2     String?     @db.VarChar(200)
+  city      String      @db.VarChar(100)
+  stateCode String      @map("state_code") @db.Char(2)
+  pincode   String      @db.Char(6)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, kind])
+  @@map("order_addresses")
+}
+
+/// The batches that were sent, saved at dispatch. A recall uses them to find buyers.
+model OrderItemBatch {
+  id          BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  orderItemId BigInt @map("order_item_id") @db.UnsignedBigInt
+  levelId     BigInt @map("level_id") @db.UnsignedBigInt
+  quantity    Int    @db.UnsignedInt
+
+  orderItem OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  level     StockLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+
+  @@unique([orderItemId, levelId])
+  @@index([levelId])
+  @@map("order_item_batches")
+}
+
+/// Every step an order has taken. The application can only add to it.
+model OrderStatusHistory {
+  id        BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  orderId   BigInt      @map("order_id") @db.UnsignedBigInt
+  status    OrderStatus
+  /// Shown to staff only.
+  note      String?     @db.VarChar(500)
+  actorType ActorType   @map("actor_type")
+  staffId   BigInt?     @map("staff_id") @db.UnsignedBigInt
+  createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  order Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  staff StaffUser? @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, id])
+  @@map("order_status_history")
+}
+
+model OrderNote {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId  String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId   BigInt   @map("order_id") @db.UnsignedBigInt
+  staffId   BigInt   @map("staff_id") @db.UnsignedBigInt
+  body      String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  order Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  staff StaffUser @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, id])
+  @@map("order_notes")
+}
+
+enum PaymentStatus {
+  /// Nothing has been received yet.
+  PENDING
+  PAID
+}
+
+/// One for each order. A second attempt to pay uses the same row, so an order cannot be charged twice.
+model Payment {
+  id                BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId          String        @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId           BigInt        @unique @map("order_id") @db.UnsignedBigInt
+  method            PaymentMethod
+  status            PaymentStatus @default(PENDING)
+  amountPaise       Int           @map("amount_paise") @db.UnsignedInt
+  /// Sum of all refunds that were not rejected. The database keeps it within the amount.
+  refundedPaise     Int           @default(0) @map("refunded_paise") @db.UnsignedInt
+  provider          String?       @db.VarChar(30)
+  providerOrderId   String?       @unique @map("provider_order_id") @db.VarChar(100)
+  providerPaymentId String?       @unique @map("provider_payment_id") @db.VarChar(100)
+  paidAt            DateTime?     @map("paid_at") @db.DateTime(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  events  PaymentEvent[]
+  refunds Refund[]
+
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+/// Each message from the payment provider, once. Holds no card or contact details.
+model PaymentEvent {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  provider  String   @db.VarChar(30)
+  eventId   String   @map("event_id") @db.VarChar(100)
+  type      String   @db.VarChar(60)
+  paymentId BigInt?  @map("payment_id") @db.UnsignedBigInt
+  /// What was done with it.
+  outcome   String   @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, eventId])
+  @@map("payment_events")
+}
+
+enum BankTransferStatus {
+  SUBMITTED
+  CONFIRMED
+  REJECTED
+}
+
+model BankTransfer {
+  id                 BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId           String             @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId            BigInt             @map("order_id") @db.UnsignedBigInt
+  /// The bank's reference (UTR), in capitals.
+  reference          String             @db.VarChar(40)
+  /// Equal to `reference` once confirmed. The unique index stops one transfer from paying two orders.
+  confirmedReference String?            @unique @map("confirmed_reference") @db.VarChar(40)
+  amountPaise        Int                @map("amount_paise") @db.UnsignedInt
+  status             BankTransferStatus @default(SUBMITTED)
+  note               String?            @db.VarChar(500)
+  decidedById        BigInt?            @map("decided_by_id") @db.UnsignedBigInt
+  decidedAt          DateTime?          @map("decided_at") @db.DateTime(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  decidedBy StaffUser? @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@map("bank_transfers")
+}
+
+enum RefundStatus {
+  /// Waiting for a second person (A-012).
+  REQUESTED
+  /// Will be sent to the payment provider, or paid by staff when `method` is MANUAL.
+  APPROVED
+  COMPLETED
+  REJECTED
+}
+
+enum RefundMethod {
+  ORIGINAL
+  MANUAL
+}
+
+model Refund {
+  id                   BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId             String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId              BigInt       @map("order_id") @db.UnsignedBigInt
+  paymentId            BigInt       @map("payment_id") @db.UnsignedBigInt
+  returnRequestId      BigInt?      @map("return_request_id") @db.UnsignedBigInt
+  method               RefundMethod
+  status               RefundStatus
+  amountPaise          Int          @map("amount_paise") @db.UnsignedInt
+  /// How the amount is divided over the order: [{ item: public ID or null for shipping, quantity, amountPaise }].
+  lines                Json
+  reason               String       @db.VarChar(500)
+  /// UPI or bank details for a refund paid by staff. Encrypted, and removed once it is paid.
+  destinationEncrypted String?      @map("destination_encrypted") @db.Text
+  /// Empty when the system started the refund.
+  requestedById        BigInt?      @map("requested_by_id") @db.UnsignedBigInt
+  decidedById          BigInt?      @map("decided_by_id") @db.UnsignedBigInt
+  decisionNote         String?      @map("decision_note") @db.VarChar(500)
+  providerRefundId     String?      @unique @map("provider_refund_id") @db.VarChar(100)
+  /// The bank's reference for a refund paid by staff.
+  reference            String?      @db.VarChar(60)
+  attempts             Int          @default(0) @db.UnsignedInt
+  nextAttemptAt        DateTime?    @map("next_attempt_at") @db.DateTime(3)
+  lastError            String?      @map("last_error") @db.VarChar(300)
+  completedAt          DateTime?    @map("completed_at") @db.DateTime(3)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment       Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  returnRequest ReturnRequest? @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+  requestedBy   StaffUser?     @relation("RefundRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy     StaffUser?     @relation("RefundDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  creditNote    CreditNote?
+
+  @@index([status, method, nextAttemptAt])
+  @@index([orderId])
+  @@map("refunds")
+}
+
+enum ShipmentStatus {
+  BOOKED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURNED
+}
+
+model Shipment {
+  id                 BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId           String         @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId            BigInt         @map("order_id") @db.UnsignedBigInt
+  /// "manual" when staff typed the details.
+  provider           String         @db.VarChar(30)
+  providerShipmentId String?        @unique @map("provider_shipment_id") @db.VarChar(100)
+  courierName        String         @map("courier_name") @db.VarChar(100)
+  trackingNumber     String         @map("tracking_number") @db.VarChar(100)
+  trackingUrl        String?        @map("tracking_url") @db.VarChar(300)
+  status             ShipmentStatus @default(BOOKED)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  order  Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  events ShipmentEvent[]
+
+  @@index([orderId])
+  @@index([trackingNumber])
+  @@map("shipments")
+}
+
+model ShipmentEvent {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  shipmentId BigInt         @map("shipment_id") @db.UnsignedBigInt
+  /// The courier's own ID, so a repeated message is saved once. Random for updates made by staff.
+  eventId    String         @map("event_id") @db.VarChar(100)
+  status     ShipmentStatus
+  place      String?        @db.VarChar(120)
+  occurredAt DateTime       @map("occurred_at") @db.DateTime(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+
+  @@unique([shipmentId, eventId])
+  @@map("shipment_events")
+}
+
+enum ReturnReason {
+  DAMAGED
+  WRONG_ITEM
+  DEFECTIVE
+  EXPIRED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  /// Staff agreed. The goods are on their way back.
+  APPROVED
+  REJECTED
+  /// The goods arrived and were inspected, or did not need to come back.
+  COMPLETED
+}
+
+model ReturnRequest {
+  id                   BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId             String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  orderId              BigInt       @map("order_id") @db.UnsignedBigInt
+  status               ReturnStatus @default(REQUESTED)
+  reason               ReturnReason
+  details              String       @db.VarChar(2000)
+  /// UPI or bank details for an order that was not paid online. Encrypted, and removed once refunded or rejected.
+  destinationEncrypted String?      @map("destination_encrypted") @db.Text
+  /// What staff told the buyer.
+  decisionNote         String?      @map("decision_note") @db.VarChar(1000)
+  /// Whether the goods must come back. Empty until staff have decided.
+  needsPickup          Boolean?     @map("needs_pickup")
+  decidedById          BigInt?      @map("decided_by_id") @db.UnsignedBigInt
+  decidedAt            DateTime?    @map("decided_at") @db.DateTime(3)
+  completedAt          DateTime?    @map("completed_at") @db.DateTime(3)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  order     Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  decidedBy StaffUser?    @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+  items     ReturnItem[]
+  photos    ReturnPhoto[]
+  refunds   Refund[]
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@map("return_requests")
+}
+
+model ReturnItem {
+  id              BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  returnRequestId BigInt @map("return_request_id") @db.UnsignedBigInt
+  orderItemId     BigInt @map("order_item_id") @db.UnsignedBigInt
+  quantity        Int    @db.UnsignedInt
+
+  returnRequest ReturnRequest      @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+  orderItem     OrderItem          @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  inspections   ReturnInspection[]
+
+  @@unique([returnRequestId, orderItemId])
+  @@index([orderItemId])
+  @@map("return_items")
+}
+
+model ReturnPhoto {
+  id              BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  /// Empty until the return is sent. Photos that are never used are removed after a day.
+  returnRequestId BigInt?  @map("return_request_id") @db.UnsignedBigInt
+  orderId         BigInt   @map("order_id") @db.UnsignedBigInt
+  storageKey      String   @unique @map("storage_key") @db.VarChar(200)
+  mimeType        String   @map("mime_type") @db.VarChar(60)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  returnRequest ReturnRequest? @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("return_photos")
+}
+
+/// What staff found when goods came back. Only units that passed go back into stock.
+model ReturnInspection {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  returnItemId BigInt   @map("return_item_id") @db.UnsignedBigInt
+  levelId      BigInt   @map("level_id") @db.UnsignedBigInt
+  sellable     Int      @db.UnsignedInt
+  discarded    Int      @db.UnsignedInt
+  note         String?  @db.VarChar(500)
+  staffId      BigInt   @map("staff_id") @db.UnsignedBigInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  returnItem ReturnItem @relation(fields: [returnItemId], references: [id], onDelete: Restrict)
+  level      StockLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  staff      StaffUser  @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@map("return_inspections")
+}
+
+/// The next document number for each kind and financial year. The row is locked while a number is taken.
+model InvoiceSeries {
+  /// Such as "HE/26-27".
+  prefix     String @id @db.VarChar(12)
+  nextNumber Int    @default(1) @map("next_number") @db.UnsignedInt
+
+  @@map("invoice_series")
+}
+
+/// Never changed after it is issued. Corrections use a credit note.
+model Invoice {
+  id            BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId      String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  number        String   @unique @db.VarChar(16)
+  orderId       BigInt   @unique @map("order_id") @db.UnsignedBigInt
+  issuedOn      DateTime @map("issued_on") @db.Date
+  /// Copies of the seller's and buyer's details on that day.
+  seller        Json
+  buyer         Json
+  placeOfSupply String   @map("place_of_supply") @db.Char(2)
+  /// Decides between IGST, and CGST with SGST.
+  interState    Boolean  @map("inter_state")
+  taxablePaise  Int      @map("taxable_paise") @db.UnsignedInt
+  cgstPaise     Int      @map("cgst_paise") @db.UnsignedInt
+  sgstPaise     Int      @map("sgst_paise") @db.UnsignedInt
+  igstPaise     Int      @map("igst_paise") @db.UnsignedInt
+  totalPaise    Int      @map("total_paise") @db.UnsignedInt
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  lines       InvoiceLine[]
+  creditNotes CreditNote[]
+
+  @@index([issuedOn])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id           BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
+  invoiceId    BigInt  @map("invoice_id") @db.UnsignedBigInt
+  /// Empty for the delivery charge.
+  orderItemId  BigInt? @map("order_item_id") @db.UnsignedBigInt
+  description  String  @db.VarChar(400)
+  hsnCode      String  @map("hsn_code") @db.VarChar(8)
+  quantity     Int     @db.UnsignedInt
+  taxRate      Int     @map("tax_rate") @db.UnsignedInt
+  taxablePaise Int     @map("taxable_paise") @db.UnsignedInt
+  cgstPaise    Int     @map("cgst_paise") @db.UnsignedInt
+  sgstPaise    Int     @map("sgst_paise") @db.UnsignedInt
+  igstPaise    Int     @map("igst_paise") @db.UnsignedInt
+  totalPaise   Int     @map("total_paise") @db.UnsignedInt
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+model CreditNote {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId     String   @unique @default(uuid()) @map("public_id") @db.Char(36)
+  number       String   @unique @db.VarChar(16)
+  invoiceId    BigInt   @map("invoice_id") @db.UnsignedBigInt
+  orderId      BigInt   @map("order_id") @db.UnsignedBigInt
+  /// Empty when no money goes back, as for a cash order that was never delivered.
+  refundId     BigInt?  @unique @map("refund_id") @db.UnsignedBigInt
+  issuedOn     DateTime @map("issued_on") @db.Date
+  reason       String   @db.VarChar(500)
+  taxablePaise Int      @map("taxable_paise") @db.UnsignedInt
+  cgstPaise    Int      @map("cgst_paise") @db.UnsignedInt
+  sgstPaise    Int      @map("sgst_paise") @db.UnsignedInt
+  igstPaise    Int      @map("igst_paise") @db.UnsignedInt
+  totalPaise   Int      @map("total_paise") @db.UnsignedInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  invoice Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  order   Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refund  Refund?          @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  lines   CreditNoteLine[]
+
+  @@index([issuedOn])
+  @@map("credit_notes")
+}
+
+model CreditNoteLine {
+  id           BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
+  creditNoteId BigInt  @map("credit_note_id") @db.UnsignedBigInt
+  orderItemId  BigInt? @map("order_item_id") @db.UnsignedBigInt
+  description  String  @db.VarChar(400)
+  hsnCode      String  @map("hsn_code") @db.VarChar(8)
+  quantity     Int     @db.UnsignedInt
+  taxRate      Int     @map("tax_rate") @db.UnsignedInt
+  taxablePaise Int     @map("taxable_paise") @db.UnsignedInt
+  cgstPaise    Int     @map("cgst_paise") @db.UnsignedInt
+  sgstPaise    Int     @map("sgst_paise") @db.UnsignedInt
+  igstPaise    Int     @map("igst_paise") @db.UnsignedInt
+  totalPaise   Int     @map("total_paise") @db.UnsignedInt
+
+  creditNote CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
+
+  @@index([creditNoteId])
+  @@map("credit_note_lines")
+}
+
+enum MessageChannel {
+  EMAIL
+  SMS
+}
+
+/// Texts changed by staff. A message without a row uses the text in src/modules/notifications/templates.ts.
+model NotificationTemplate {
+  id            BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  key           String         @db.VarChar(60)
+  channel       MessageChannel
+  /// Empty for SMS.
+  subject       String?        @db.VarChar(200)
+  body          String         @db.Text
+  enabled       Boolean        @default(true)
+  /// The ID that telecom rules (DLT) ask for with each SMS text.
+  dltTemplateId String?        @map("dlt_template_id") @db.VarChar(40)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([key, channel])
+  @@map("notification_templates")
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  /// Given up after several tries. Staff see these.
+  FAILED
+  /// The message was switched off, or no longer fits.
+  SKIPPED
+}
+
+/// Messages to send, saved in the same transaction as the event they tell about.
+model NotificationOutbox {
+  id            BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId      String         @unique @default(uuid()) @map("public_id") @db.Char(36)
+  /// Such as "order.confirmed:<order ID>". The same event never sends twice to one person.
+  eventKey      String         @map("event_key") @db.VarChar(120)
+  channel       MessageChannel
+  recipient     String         @db.VarChar(254)
+  template      String         @db.VarChar(60)
+  data          Json
+  status        MessageStatus  @default(PENDING)
+  attempts      Int            @default(0) @db.UnsignedInt
+  nextAttemptAt DateTime       @default(now()) @map("next_attempt_at") @db.DateTime(3)
+  lastError     String?        @map("last_error") @db.VarChar(300)
+  sentAt        DateTime?      @map("sent_at") @db.DateTime(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([eventKey, recipient, channel])
+  @@index([status, nextAttemptAt])
+  @@map("notification_outbox")
+}
+
+/// Makes a repeated request return the first result instead of doing the work again.
+model IdempotencyKey {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  /// The customer's public ID, or a hash of the visitor's cart cookie.
+  caller      String   @db.VarChar(64)
+  operation   String   @db.VarChar(40)
+  key         String   @db.Char(36)
+  /// The same key with other contents is refused.
+  requestHash String   @map("request_hash") @db.Char(64)
+  /// Public ID of what was created.
+  resultId    String   @map("result_id") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([caller, operation, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+enum GrievanceCategory {
+  ORDER
+  PRODUCT
+  PAYMENT
+  DELIVERY
+  PRIVACY
+  OTHER
+}
+
+enum GrievanceStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+/// A complaint. Consumer rules ask for an answer within 48 hours and a solution within a month (A-015).
+model Grievance {
+  id              BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String            @unique @default(uuid()) @map("public_id") @db.Char(36)
+  number          String            @unique @db.VarChar(20)
+  customerId      BigInt?           @map("customer_id") @db.UnsignedBigInt
+  orderId         BigInt?           @map("order_id") @db.UnsignedBigInt
+  assignedStaffId BigInt?           @map("assigned_staff_id") @db.UnsignedBigInt
+  category        GrievanceCategory
+  status          GrievanceStatus   @default(OPEN)
+  name            String            @db.VarChar(120)
+  email           String            @db.VarChar(254)
+  phone           String?           @db.VarChar(16)
+  subject         String            @db.VarChar(200)
+  acknowledgeBy   DateTime          @map("acknowledge_by") @db.DateTime(3)
+  resolveBy       DateTime          @map("resolve_by") @db.DateTime(3)
+  acknowledgedAt  DateTime?         @map("acknowledged_at") @db.DateTime(3)
+  resolvedAt      DateTime?         @map("resolved_at") @db.DateTime(3)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  customer      Customer?          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order         Order?             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  assignedStaff StaffUser?         @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  messages      GrievanceMessage[]
+
+  @@index([status, resolveBy])
+  @@index([assignedStaffId, status])
+  @@index([customerId])
+  @@map("grievances")
+}
+
+model GrievanceMessage {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  grievanceId BigInt   @map("grievance_id") @db.UnsignedBigInt
+  /// Empty when the customer wrote it.
+  staffId     BigInt?  @map("staff_id") @db.UnsignedBigInt
+  /// Only staff can see it.
+  internal    Boolean  @default(false)
+  body        String   @db.VarChar(3000)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  grievance Grievance  @relation(fields: [grievanceId], references: [id], onDelete: Cascade)
+  staff     StaffUser? @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([grievanceId, id])
+  @@map("grievance_messages")
+}

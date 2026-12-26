@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.5.0 (2026-12-26)
+
+- Cart and checkout for guests, customers and approved businesses, with coupons and delivery charges.
+- Three ways to pay: online (with a test provider for now), cash on delivery confirmed by a phone code, and bank transfer for businesses.
+- Order pages for buyers, also without an account: pay again, cancel, order again, invoice, return.
+- Quotes for large business orders: ask, answer with prices, accept, order.
+- Admin screens for orders, bank transfers, quotes, returns, refunds, invoices, complaints and messages. A packing slip, invoice and credit note can be printed, and invoices exported as CSV.
+- Dispatch takes the earliest expiring batch, creates the GST invoice and books the courier (with a test courier for now).
+- Refunds above a limit need a second person. Returns are checked by staff before stock goes back on sale.
+- Emails and SMS for every step, with texts that can be changed in the admin panel.
+- A recall now lists the orders that received the batch. Buyers of delivered products can write a review.
+- After login, people return to checkout or to the order they opened.
+- After pulling, run `node scripts/setup-local.mjs`, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`. Fill in the business details under Settings before sending the first order.
+
+## 0.4.0 (2026-12-25)
+
+- The store has product, category, search and article pages, with filters, sorting, related products and prices for approved businesses.
+- Wishlist, and product reviews that staff check before they are shown.
+- Contact, product question and feedback forms. Messages arrive on the new Enquiries screen in the admin panel.
+- A PIN code check on the product page, using a test courier.
+- Customers can change their email address. Business owners can delete documents and cancel invitations.
+- Sitemap, robots file and structured data for search engines.
+- `npm run db:sample` fills an empty local database with sample products.
+- After pulling, run `node scripts/setup-local.mjs` and `docker compose up -d --wait`, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
+## 0.3.0 (2026-12-25)
+
+- Products with variants, nutrition facts, documents and images. A product goes on sale only after it has everything its classification needs and an approver accepts it.
+- Excel and CSV import that shows every mistake before anything is saved.
+- Price lists with quantity prices, discounts, coupons, and GST rates with start dates.
+- Stock by batch with expiry, reservations, near-expiry and low-stock warnings, blocking and recalls. Movements cannot be edited.
+- Website pages, policies and articles with drafts, preview, versions and scheduled publishing. Menus, banners, popups, questions, redirects and a media library.
+- The store website shows published pages, menus and popups, and handles newsletter links.
+- A separate worker process runs scheduled jobs. `node scripts/dev.mjs` starts it too.
+- Consent records now name the published version of the policy that was accepted.
+- After pulling, run `node scripts/setup-local.mjs`, then `npm ci`, `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
+## 0.2.0 (2026-12-25)
+
+- Staff login with 2FA, recovery codes, invitations, password reset and session limits.
+- Permission engine with roles, modules and record scope. Admin screens for employees and the permission matrix.
+- Customer registration, login, profile, phone verification, addresses, sessions and optional 2FA.
+- Business applications with documents, review, suspension and team members.
+- Consent records and customer data requests.
+- Audit log that is saved with each change and cannot be edited. Database rights are set table by table.
+- CSRF protection and a strict content security policy on both websites.
+- Run `node scripts/setup-local.mjs` and `node scripts/upgrade-local-database.mjs` once on computers set up during Phase 1.
+
 ## 0.1.0 (2026-12-25)
 
 - Phase 0 documents approved.

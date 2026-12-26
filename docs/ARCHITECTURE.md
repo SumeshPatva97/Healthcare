@@ -47,16 +47,17 @@ Each app has its own dependencies, tests and deployment. No app imports another 
 
 ## 4. Login and sessions
 
-- Sessions are random tokens in secure, HTTP-only cookies. The database stores only a hash, with Redis as a cache.
+- The browser sends its login only to the website it is on. The Next.js server passes it to the API with a key that only the websites and the API know (A-020).
+- Sessions are random tokens in secure, HTTP-only cookies. The database stores only a hash and is asked on every request (A-021).
 - Staff and customers use separate tables, cookies and login routes.
-- Changes made with cookies are protected against cross-site requests.
-- Admin sessions are shorter and ask for 2FA again before sensitive actions.
+- Changes made with cookies need a CSRF token tied to the session, and are refused when they come from another website.
+- Admin sessions are shorter and ask for 2FA again before sensitive actions (A-022).
 
 ## 5. Background work
 
 An event such as "order paid" is saved to an outbox in the same transaction as the change itself. The worker then sends messages and updates other systems. A crash between the two steps cannot lose the event.
 
-The worker is introduced in Phase 3 (A-018). It also releases expired reservations, publishes scheduled content, sends reminders, checks near-expiry stock, verifies stock totals and checks for missed payment confirmations.
+The worker (`healthcare-api/src/worker.ts`) publishes scheduled pages, releases expired reservations, records near-expiry stock and compares stock totals with their movements. Each job is claimed in MySQL first, so several workers can run without doing a job twice (A-034). Since Phase 5 it also sends the outbox, sends approved refunds, asks the payment provider about payments whose confirmation never arrived, cancels unpaid orders after their stock hold ends, and closes quotes that have run out.
 
 If Redis is unavailable, checkout and stock remain correct because MySQL holds the true state. Pages may be slower and background work waits.
 
@@ -71,7 +72,9 @@ If Redis is unavailable, checkout and stock remain correct because MySQL holds t
 | Public images | Cloudinary | Placeholder image shown. |
 | Private documents | Private S3 storage | Upload can be retried. |
 
-Every adapter has a test version for development. The live environment refuses to start with a test adapter switched on.
+Only the test versions exist so far. The adapters for the real providers are written once the accounts are open.
+
+Every adapter has a test version for development. The payment test version shows a page where the tester chooses whether the payment succeeds, and sends a signed message just as a provider does. The courier's test version, used for the PIN code check, treats PIN codes that start with 9 as not deliverable. The live environment refuses to start with a test adapter switched on.
 
 ## 7. Storefront performance
 

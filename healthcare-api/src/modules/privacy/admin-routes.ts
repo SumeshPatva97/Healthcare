@@ -1,0 +1,133 @@
+import { randomUUID } from "node:crypto";
+import { dateTime, idParams, listOf, pageOf, pageQuery, publicId, text } from "../../http/fields.js";
+import { z } from "../../http/openapi.js";
+import { defineRoute, type RouteDefinition } from "../../http/routes.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { AppError } from "../../lib/errors.js";
+import type { Services, Transaction } from "../../lib/services.js";
+import { writeAudit } from "../audit/audit.js";
+import { removeTwoFactor } from "../identity/two-factor.js";
+
+const STATUSES = ["OPEN", "COMPLETED", "REJECTED"] as const;
+const requestView = z
+  .object({
+    id: publicId,
+    type: z.enum(["ACCESS", "CORRECTION", "DELETION"]),
+    status: z.enum(STATUSES),
+    details: z.string().nullable(),
+    resolution: z.string().nullable(),
+    customer: z.object({ name: z.string(), email: z.string() }),
+    createdAt: dateTime,
+    dueAt: dateTime,
+  })
+  .openapi("PrivacyRequestForStaff");
+
+const include = { customer: { select: { id: true, publicId: true, name: true, email: true } } } satisfies Prisma.DataRequestInclude;
+const toView = (row: Prisma.DataRequestGetPayload<{ include: typeof include }>) => ({
+  ...row,
+  id: row.publicId,
+  createdAt: row.createdAt.toISOString(),
+  dueAt: row.dueAt.toISOString(),
+});
+
+/**
+ * Removes personal details and keeps an empty record, so order and tax records still point somewhere.
+ * Orders and invoices keep the name and address on them, because tax law asks for complete records (A-027).
+ * An adviser must confirm the retention rules before launch (R-003).
+ */
+async function anonymise(tx: Transaction, customerId: bigint): Promise<void> {
+  const owns = await tx.organisationMember.findFirst({
+    where: { customerId, role: "OWNER", organisation: { status: { in: ["SUBMITTED", "INFO_REQUESTED", "APPROVED", "SUSPENDED"] } } },
+  });
+  if (owns) throw new AppError("CONFLICT", "This person owns a business account. Close or reject the business first.");
+  const open = await tx.order.count({ where: { customerId, status: { in: ["PENDING", "CONFIRMED", "DISPATCHED"] } } });
+  const owed = await tx.refund.count({ where: { order: { customerId }, status: { in: ["REQUESTED", "APPROVED"] } } });
+  const returns = await tx.returnRequest.count({ where: { order: { customerId }, status: { in: ["REQUESTED", "APPROVED"] } } });
+  const complaints = await tx.grievance.count({ where: { customerId, status: { not: "RESOLVED" } } });
+  if (open || owed || returns || complaints) throw new AppError("CONFLICT", "This person still has an open order, return, refund or complaint. Finish it first.");
+  const where = { ownerId: customerId };
+  await tx.customerSession.deleteMany({ where });
+  await tx.verificationToken.deleteMany({ where });
+  await removeTwoFactor(tx, "customer", customerId);
+  await tx.customerAddress.deleteMany({ where: { customerId } });
+  await tx.organisationMember.deleteMany({ where: { customerId, role: "BUYER" } });
+  await tx.wishlistItem.deleteMany({ where: { customerId } });
+  await tx.productReview.deleteMany({ where: { customerId } });
+  const { email } = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
+  await tx.enquiry.deleteMany({ where: { email } });
+  await tx.cart.deleteMany({ where: { customerId } });
+  await tx.notificationOutbox.deleteMany({ where: { recipient: email } });
+  await tx.grievance.deleteMany({ where: { OR: [{ customerId }, { email }] } });
+  await tx.customer.update({
+    where: { id: customerId },
+    data: {
+      name: "Deleted customer",
+      email: `deleted-${randomUUID()}@deleted.invalid`,
+      phone: null,
+      verifiedPhone: null,
+      passwordHash: null,
+      emailVerifiedAt: null,
+      status: "ANONYMISED",
+    },
+  });
+}
+
+export function privacyAdminRoutes(services: Services): RouteDefinition[] {
+  return [
+    defineRoute({
+      method: "get",
+      path: "/v1/admin/privacy-requests",
+      summary: "List customer data requests, most urgent first",
+      // Deleting personal data is limited to people who may delete customers.
+      access: { kind: "staff", permission: "customers:delete" },
+      query: z.object({ page: pageQuery.page, pageSize: pageQuery.pageSize, status: z.enum(STATUSES).optional() }),
+      responses: { 200: { description: "Requests", schema: listOf(requestView) } },
+      async handler({ query }) {
+        const { status, page, pageSize } = query;
+        const where = status ? { status } : {};
+        const [rows, total] = await Promise.all([
+          services.db.dataRequest.findMany({ where, include, orderBy: [{ dueAt: "asc" }, { id: "asc" }], ...pageOf(query) }),
+          services.db.dataRequest.count({ where }),
+        ]);
+        return { data: rows.map(toView), meta: { page, pageSize, total } };
+      },
+    }),
+    defineRoute({
+      method: "patch",
+      path: "/v1/admin/privacy-requests/{id}",
+      summary: "Complete or reject a request. Completing a deletion removes the person's details.",
+      access: { kind: "staff", permission: "customers:delete" },
+      params: idParams,
+      body: z.object({ status: z.enum(["COMPLETED", "REJECTED"]), resolution: text(1000) }),
+      responses: { 200: { description: "Saved", schema: requestView } },
+      async handler({ staff, params, body, meta }) {
+        const { before, after } = await services.db.$transaction(async (tx) => {
+          const found = await tx.dataRequest.findUnique({ where: { publicId: params.id }, include });
+          if (!found) throw new AppError("NOT_FOUND", "We could not find this request.");
+          const saved = await tx.dataRequest.updateMany({
+            where: { id: found.id, status: "OPEN" },
+            data: { ...body, handledById: staff.id, resolvedAt: new Date() },
+          });
+          if (saved.count !== 1) throw new AppError("CONFLICT", "This request is already closed.");
+          if (found.type === "DELETION" && body.status === "COMPLETED") {
+            await anonymise(tx, found.customer.id);
+            // The details may repeat what the person asked us to delete.
+            await tx.dataRequest.updateMany({ where: { customerId: found.customer.id }, data: { details: null } });
+          }
+          await writeAudit(tx, meta, {
+            actor: { type: "STAFF", id: staff.publicId },
+            action: `privacy_request.${body.status.toLowerCase()}`,
+            entity: { type: "customer", id: found.customer.publicId },
+            changes: { type: found.type },
+          });
+          return { before: found, after: await tx.dataRequest.findUniqueOrThrow({ where: { id: found.id }, include }) };
+        });
+        const outcome = body.status === "COMPLETED" ? "completed" : "closed without the change you asked for";
+        services.background(() =>
+          services.messenger.email({ to: before.customer.email, subject: "About your data request", text: `Your data request is ${outcome}.\n\n${body.resolution}` }),
+        );
+        return toView(after);
+      },
+    }),
+  ];
+}

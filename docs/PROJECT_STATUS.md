@@ -1,6 +1,6 @@
 # Healtheasy: Project Status
 
-Updated 2026-12-25. Current phase: **1, Foundation**.
+Updated 2026-12-26. Current phase: **5, Checkout, payments and fulfilment**, approved by the owner on 2026-12-26.
 
 Labels: **Implemented** (written, not fully tested), **Tested** (automated or recorded checks pass), **Mocked** (uses a stand-in), **Pending integration** (waiting for another part or provider), **Production verified** (confirmed live), **Not started**.
 
@@ -23,28 +23,98 @@ Nothing is production verified yet.
 | P1-11 | Admin shell with live system status | Tested | Component tests, live run |
 | P1-12 | Automated checks on GitHub | Implemented | Runs on every push to https://github.com/SumeshPatva97/Healthcare (public) |
 
-Remaining in Phase 1: owner review of the design, and a passing run for P1-12.
+The owner approved the design on 2026-12-25. Remaining in Phase 1: a passing run for P1-12.
 
-## Next: Phase 2
+## Phase 2: Database, login, roles and audit
 
-| ID | Task | Depends on | Status |
+| ID | Task | Status | Evidence |
 |---|---|---|---|
-| P2-01 | Staff, role, permission, session and audit tables, with table-level grants | - | Not started |
-| P2-02 | Audit writer that saves with the change itself | P2-01 | Not started |
-| P2-03 | Staff login, sessions, lockout and rate limits | P2-01, P2-02 | Not started |
-| P2-04 | 2FA setup, login step, recovery codes and reset | P2-03 | Not started |
-| P2-05 | Permission engine with scope, and the all-routes permission test | P2-03 | Not started |
-| P2-06 | Admin screens: login, 2FA, employees, permission matrix | P2-04, P2-05 | Not started |
-| P2-07 | Customer registration, login, verification and reset | P2-01, P2-02 | Not started |
-| P2-08 | Business applications, documents and approval | P2-05, P2-07 | Not started |
-| P2-09 | Consent records and customer data requests | P2-07 | Not started |
-| P2-10 | CSRF protection and content security policy | P2-03 | Not started |
+| P2-01 | Staff, role, permission, session and audit tables, with table-level grants | Tested | Migration applied to an empty database on every integration run; grant tests |
+| P2-02 | Audit writer that saves with the change itself | Tested | Integration tests, including a failed audit write |
+| P2-03 | Staff login, sessions, lockout and rate limits | Tested | Integration tests, browser journey |
+| P2-04 | 2FA setup, login step, recovery codes and reset | Tested | RFC 6238 values, integration tests, browser journey |
+| P2-05 | Permission engine with scope, and the all-routes permission test | Tested | Every admin route against every role, with and without modules |
+| P2-06 | Admin screens: login, 2FA, employees, permission matrix | Tested | Component tests, browser journey on the production build |
+| P2-07 | Customer registration, login, verification and reset | Tested; email and SMS Mocked | Integration tests, browser journey |
+| P2-08 | Business applications, documents and approval | Tested; file storage Mocked | Integration tests, browser journey across both websites |
+| P2-09 | Consent records and customer data requests | Tested | Integration tests, browser journey |
+| P2-10 | CSRF protection and content security policy | Tested | Integration tests; no blocked scripts in the browser journeys |
 
-P2-06 and P2-07 can run in parallel once their dependencies are done.
+Mocked parts save messages and documents in `healthcare-api/.local` until the providers are connected (A-025).
+
+The owner approved Phase 2 on 2026-12-25.
+
+## Phase 3: Catalogue, stock, pricing and CMS
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P3-01 | Tables, limits and rights for catalogue, pricing, stock and content | Tested | Migration applied to an empty database on every integration run |
+| P3-02 | Products, variants, classification rules and the publish gate | Tested | Integration tests, browser journey |
+| P3-03 | Excel and CSV import with a check before saving | Tested | Integration tests; the browser check covers the template and the file check |
+| P3-04 | Price lists, quantity prices, discounts, coupons and GST rates | Tested | Integration tests, browser journey |
+| P3-05 | Batches, movements, reservations, blocking and recalls | Tested | Integration tests, including 50 buyers for 10 units; browser journey |
+| P3-06 | Pages with drafts, preview, versions and scheduled publishing | Tested | Integration tests, browser journey |
+| P3-07 | Menus, banners, popups, questions, redirects and newsletter sign-up | Tested; email Mocked | Integration tests, browser journey |
+| P3-08 | Media library and product images | Tested; Cloudinary Mocked | Integration tests, browser journey |
+| P3-09 | Worker for scheduled pages, expired reservations and stock checks | Tested | Integration tests; the worker published a scheduled article in the browser journey |
+| P3-10 | Published pages, menus and popups on the store website | Tested | Component tests, browser journey, phone width |
+
+The owner approved Phase 3 on 2026-12-25.
+
+## Phase 4: Storefront
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P4-01 | Product list, categories, search, filters and sorting | Tested | Integration tests, browser journey, phone width |
+| P4-02 | Product page with options, prices, stock and label details | Tested | Integration tests, browser journey, also without JavaScript |
+| P4-03 | Business prices on the store, never shown to anyone else | Tested | Integration tests, browser journey |
+| P4-04 | Wishlist | Tested | Integration tests, browser journey |
+| P4-05 | Product reviews, checked by staff | Tested | Integration tests, also for writing one after delivery; browser journey with a review placed in the database |
+| P4-06 | Contact, product question and feedback forms, with an Enquiries screen | Tested | Integration tests, browser journey |
+| P4-07 | PIN code check | Tested; courier Mocked | Integration tests, browser journey |
+| P4-08 | Email change, deleting documents, cancelling invitations | Tested; email Mocked | Integration tests, browser journey |
+| P4-09 | Sitemap, robots file, canonical addresses and structured data | Tested | Component tests, browser journey |
+| P4-10 | Speed with 100 people browsing | Tested on the development computer | Catalogue API, 300 products: 95% of requests within 160 ms when each person opens a page every second |
+
+Without any pause between requests, 100 at a time take about 1.2 seconds each on the development computer. Speed is measured again on the real server in Phase 8.
+
+Known gaps, to be closed in later phases:
+
+| Gap | Planned for |
+|---|---|
+| The terms and privacy policy have pages, but no final text. Until they are published, consent is saved as version `draft-1`. | Owner and adviser, before launch |
+| Page loading speed on phones (LCP) has not been measured. | Phase 8 |
+| Staff answer a request for a copy of someone's data by hand. | Phase 7 exports |
+| Browser journeys were run by hand and are not part of the automated checks. | Phase 8 |
+
+## Phase 5: Checkout, payments and fulfilment
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| P5-01 | Cart and checkout for guests, customers and businesses | Tested | Integration tests, browser journeys, also on a 360 px screen without JavaScript |
+| P5-02 | Online payment | Tested; provider Mocked, Razorpay Pending integration | Integration tests with repeated, forged, late and double payments; browser journey |
+| P5-03 | Cash on delivery confirmed by a phone code | Tested; SMS Mocked | Integration tests, browser journey |
+| P5-04 | Bank transfer for businesses, confirmed by staff | Tested | Integration tests, browser journey |
+| P5-05 | Quotes for large business orders | Tested | Integration tests, browser journey |
+| P5-06 | Dispatch by batch, tracking and delivery | Tested; courier Mocked, Shiprocket Pending integration | Integration tests, browser journey |
+| P5-07 | GST invoices, credit notes, packing slip, CSV export | Tested; format to be confirmed by the accountant | Unit and integration tests, browser journey |
+| P5-08 | Cancellations, returns with photos, and refunds with a second approver | Tested | Integration tests, browser journeys |
+| P5-09 | Emails and SMS with editable texts | Tested; SES and MSG91 Pending integration | Integration tests, messages read from the test folder |
+| P5-10 | Complaints with deadlines | Tested | Integration tests, browser journey |
+| P5-11 | Orders affected by a recall | Tested | Integration tests |
+
+Known gaps:
+
+| Gap | Planned for |
+|---|---|
+| Payments, courier, email and SMS use test versions. The adapters for the real providers are written when the accounts are open. | Before launch |
+| The browser cannot show the payment window of a real provider yet. | With the Razorpay account |
+| An order cannot be sent in parts. | When needed (A-044) |
+| Printing was checked on screen, not on paper. | Phase 8 |
 
 ## Later phases
 
-Phases 3 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
+Phases 6 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their tasks are added here when the phase before them is close to finished.
 
 ## Waiting on the owner
 
@@ -52,9 +122,11 @@ Phases 3 to 9 are set out in the [development plan](DEVELOPMENT_PLAN.md). Their 
 |---|---|
 | Licence status (GST, FSSAI, AYUSH-related) | Launch |
 | Target launch month | Dated schedule |
-| Dispatch state, accounting software, e-invoicing | Tax and invoice tables |
-| Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Phase 5; apply early |
-| Legal and compliance adviser | Review during Phase 3 |
+| Company details, dispatch state and bank account (admin panel, Settings) | The first dispatch |
+| Accountant: GST on delivery, invoice at dispatch, signature on the invoice, e-invoicing, accounting software | The first real invoice |
+| Refund approval limit and quote limit: confirm the starting values in Settings | Launch |
+| Razorpay, Shiprocket, Amazon SES and MSG91 accounts | Real payments, deliveries and messages; apply early |
+| Legal and compliance adviser: classification rules, HSN codes, policy texts | Before real products are published |
 | Final logo and product photos | Launch |
 
 Open risks are in the [decision log](DECISION_LOG.md).

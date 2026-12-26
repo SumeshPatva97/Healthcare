@@ -3,8 +3,18 @@ import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/product-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { ProductCardData } from "@/lib/catalogue";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false } };
+
+const price = { mrpPaise: 249900, pricePaise: 219900, beforeDiscountPaise: 219900, taxIncluded: true, taxRateBasisPoints: 1800, minQuantity: 1, multiple: 1, breaks: [] };
+const sample = { slug: "sample", brand: "Sample brand", herbal: false, summary: null, image: null, netQuantity: "1 kg", variantCount: 1, variantId: null, from: price, availability: "IN_STOCK", rating: null } as const;
+const samples: ProductCardData[] = [
+  { ...sample, id: "1", name: "Sample whey protein", rating: { average: 4.5, count: 12 } },
+  { ...sample, id: "2", name: "Sample herbal tablets", herbal: true, netQuantity: "60 tablets", from: { ...price, mrpPaise: 34950, pricePaise: 34950 } },
+  { ...sample, id: "3", name: "Sample multivitamin", variantCount: 3, availability: "OUT_OF_STOCK" },
+  { ...sample, id: "4", name: "Sample business price", from: { ...price, taxIncluded: false, pricePaise: 150000, beforeDiscountPaise: 165000, minQuantity: 12 } },
+];
 
 /** Component preview for development. It is not available in production. */
 export default function DesignSystemPage() {
@@ -37,9 +47,7 @@ export default function DesignSystemPage() {
       <section aria-labelledby="cards" className="space-y-4">
         <h2 id="cards" className="text-xl font-bold">Product cards</h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <ProductCard href="#cards" name="Sample whey protein" brand="Sample brand" packSize="1 kg" pricePaise={219900} mrpPaise={249900} inStock />
-          <ProductCard href="#cards" name="Sample herbal tablets" brand="Sample brand" packSize="60 tablets" pricePaise={34950} mrpPaise={34950} inStock ayurvedic />
-          <ProductCard href="#cards" name="Sample multivitamin" brand="Sample brand" packSize="30 tablets" pricePaise={49900} mrpPaise={59900} inStock={false} />
+          {samples.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       </section>
     </div>

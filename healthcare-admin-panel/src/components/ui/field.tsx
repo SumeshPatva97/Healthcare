@@ -16,7 +16,7 @@ export function Field({ label, hint, error, required, ...props }: FieldProps) {
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? `${id}-note` : undefined}
-        className={`min-h-11 w-full rounded-xl border bg-surface px-3 text-ink ${error ? "border-danger" : "border-control"}`}
+        className={`min-h-11 w-full rounded-xl border bg-surface px-3 text-ink [&[type=file]]:py-2 ${error ? "border-danger" : "border-control"}`}
         {...props}
       />
       {note && (

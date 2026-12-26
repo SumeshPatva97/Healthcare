@@ -21,7 +21,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 
 | Module | Tables |
 |---|---|
-| Staff access | `staff_users`, `roles`, `permissions`, `role_permissions`, `staff_module_access`, `staff_sessions`, `staff_totp`, `staff_recovery_codes` |
+| Staff access | `staff_users`, `roles`, `permissions`, `role_permissions`, `staff_module_access`, `staff_sessions`, `staff_totp`, `staff_recovery_codes`, `staff_tokens` |
 | Customers | `customers`, `customer_addresses`, `customer_sessions`, `customer_totp`, `customer_recovery_codes`, `verification_tokens`, `wishlist_items` |
 | Businesses | `organisations`, `organisation_members`, `organisation_documents`, `organisation_reviews` |
 | Privacy | `consents`, `data_requests` |
@@ -29,16 +29,17 @@ Only the owning module writes to its tables. Other modules call that module's se
 | Compliance | `regulatory_classes`, `class_requirements`, `product_compliance`, `product_documents`, `product_nutrients`, `product_ingredients`, `product_approvals` |
 | Pricing | `price_lists`, `price_list_items`, `discounts`, `coupons`, `coupon_redemptions`, `tax_classes`, `tax_rates` |
 | Stock | `warehouses`, `batches`, `stock_levels`, `stock_movements`, `stock_reservations`, `recalls` |
-| Cart and quotes | `carts`, `cart_items`, `quotes`, `quote_items` |
+| Cart and quotes | `carts` (also holds the coupon), `cart_items`, `quotes`, `quote_items` |
 | Orders | `orders`, `order_items`, `order_addresses`, `order_item_batches`, `order_status_history`, `order_notes` |
 | Payments | `payments`, `payment_events`, `bank_transfers`, `refunds` |
-| Shipping | `shipping_rules`, `shipments`, `shipment_items`, `shipment_events` |
-| Returns | `return_requests`, `return_items`, `return_inspections` |
+| Shipping | `shipments`, `shipment_events`. Delivery charges are settings, and an order is sent as a whole (A-044). |
+| Returns | `return_requests`, `return_items`, `return_photos`, `return_inspections` |
 | Invoicing | `invoice_series`, `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines` |
-| CMS | `pages`, `page_versions`, `menus`, `menu_items`, `banners`, `articles`, `faqs`, `popups`, `redirects`, `media_assets` |
+| CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
+| Enquiries | `enquiries`, for the contact, product question and feedback forms. The lead tables take over in Phase 6. |
 | CRM | `forms`, `form_submissions`, `lead_sources`, `leads`, `lead_activities`, `follow_ups`, `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
-| Platform | `audit_logs`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `export_jobs` |
+| Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs`, `export_jobs` |
 
 ## 3. Core relationships
 
@@ -83,11 +84,14 @@ An order without a customer is a guest order. An order with an organisation is a
 | `price_list_items` | Unique list, variant and minimum quantity. |
 | `customers`, `staff_users` | Unique email in each table. Unique verified phone for customers. |
 | `organisations` | Unique GSTIN among approved businesses. |
+| `product_reviews` | One review per product and customer. Rating from 1 to 5. |
+| `wishlist_items` | One row per customer and product. |
 | `payment_events` | Unique provider and event ID. |
 | `idempotency_keys` | Unique key per caller and operation. |
-| `invoices`, `credit_notes` | Unique document number. |
+| `invoices`, `credit_notes` | Unique document number. The number is taken inside the transaction that creates the document, so a failed one leaves no gap. |
+| `carts` | One cart per customer and per guest. |
 | `notification_outbox` | Unique event, recipient and channel. |
-| `audit_logs`, `stock_movements` | The application account can only add and read. |
+| `audit_logs`, `consents`, `organisation_reviews`, `product_approvals`, `page_versions`, `recalls`, `stock_movements` | The application account can only add and read. Rights are set in `healthcare-api/scripts/apply-grants.ts`. |
 
 ## 5. Main indexes
 
@@ -98,6 +102,7 @@ An order without a customer is a guest order. An order with an organisation is a
 | Stock allocation | Batches by variant, status and expiry |
 | Expired reservations | Reservations by status and expiry time |
 | Order screens | Orders by status and date, customer and date, organisation and date, assignee and status |
+| Reviews on a product page | Reviews by product, status and date |
 | Lead screens | Leads by assignee and status, phone, email |
 | Reminders | Follow-ups by status and due time |
 | Audit viewer | Audit logs by entity, actor and date |
@@ -106,9 +111,9 @@ An order without a customer is a guest order. An order with an organisation is a
 
 **Reserve stock at checkout.** Lock the variant's sellable stock rows in expiry order, check quantity, raise `reserved`, and save the reservation, order and items. All succeed or none do. A deadlock is retried a limited number of times.
 
-**Confirm payment.** Record the provider event once, lock the order, update the payment, turn the reservation into a batch allocation and add the notification to the outbox.
+**Confirm payment.** Record the provider event once, lock the order, update the payment, mark the reservation as confirmed so it no longer expires, and add the notification to the outbox. A late payment confirms the order when stock is still there, and is refunded otherwise. A second payment is reported to staff.
 
-**Dispatch.** Check payment rules and batch eligibility again, lower `on_hand` and `reserved`, add stock movements, take the next invoice number, and create the invoice and shipment.
+**Dispatch.** Check payment rules and batch eligibility again, lower `on_hand` and `reserved`, add stock movements, save which batches the buyer got, take the next invoice number, and create the invoice and shipment.
 
 **Refund.** Lock the payment, check that earlier refunds plus this one do not exceed the amount paid, save the refund, then call the provider. The provider's response is recorded separately so a timeout cannot cause a second refund.
 
@@ -120,7 +125,7 @@ External services are never called while a database transaction is open.
 2. Otherwise, use the default wholesale list for approved businesses.
 3. Otherwise, use the retail list.
 
-If a variant has no wholesale price, an approved business pays the retail price (A-014). Within the chosen list, the highest quantity break that applies is used. The retail selling price cannot exceed the lowest MRP among the batches available for sale.
+If a variant has no price in the assigned list, the default wholesale list is used, and then the retail price without its GST (A-014, A-030). Within the chosen list, the highest quantity break that applies is used. The retail selling price cannot exceed the lowest MRP among the batches available for sale.
 
 ## 8. Snapshots on orders and invoices
 

@@ -1,7 +1,9 @@
-import { connection } from "next/server";
+import Link from "next/link";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { getSystemStatus, type ServiceState } from "@/lib/api/system-status";
+import { requireSession } from "@/lib/session";
+import { waitingFor } from "@/lib/waiting";
 
 const states: Record<ServiceState, { label: string; tone: Tone }> = {
   up: { label: "Working", tone: "success" },
@@ -10,8 +12,8 @@ const states: Record<ServiceState, { label: string; tone: Tone }> = {
 };
 
 export default async function OverviewPage() {
-  await connection();
-  const status = await getSystemStatus(process.env.API_URL ?? "http://localhost:4000");
+  const session = await requireSession();
+  const [status, waiting] = await Promise.all([getSystemStatus(process.env.API_URL ?? "http://localhost:4000"), waitingFor(session)]);
   const rows = [
     { name: "API", state: status.api },
     { name: "Database", state: status.database },
@@ -20,6 +22,20 @@ export default async function OverviewPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="text-3xl font-extrabold">Overview</h1>
+      {waiting.length > 0 && (
+        <section aria-label="Waiting for staff">
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {waiting.map(({ label, href, total }) => (
+              <li key={href}>
+                <Link href={href} className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 font-semibold hover:bg-raised">
+                  {label}
+                  <span className={`text-2xl font-extrabold tabular-nums ${total ? "text-accent-text" : "text-muted"}`}>{total}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <DataTable
         caption="System status"
         rows={rows}

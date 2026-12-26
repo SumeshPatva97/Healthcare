@@ -1,6 +1,6 @@
 # Healtheasy: Decision Log
 
-Current phase: Phase 1 (Foundation). Phase 0 was approved on 2026-12-25.
+Current phase: Phase 2 (Database, login, roles and audit). Phase 0 and the Phase 1 design were approved on 2026-12-25.
 
 The official copy of this file is in `C:\Projects\healtheasy`. The copy in OneDrive is the Phase 0 snapshot.
 
@@ -104,6 +104,53 @@ Approved when the owner asked for Phase 1 to start.
 | A-018 | Worker | The background worker starts in Phase 3 with its first real job. | Avoids an empty process with nothing to test. |
 | A-019 | API | Every route must declare who can call it. Protected routes are refused until login exists. | A forgotten permission becomes an error, not an open door. |
 
+## Technical defaults chosen in Phase 2
+
+| ID | Area | Decision | Reason |
+|---|---|---|---|
+| A-020 | Login | The browser talks only to its own website. The Next.js server passes the login on to the API and brings cookies back. | The session token is never readable by page scripts, and the API needs no public login cookie of its own. |
+| A-021 | Sessions | Sessions, roles and business status are read from MySQL on every request, without a Redis cache. | Disabling an employee or suspending a business applies at once. The planned load does not need a cache. |
+| A-022 | Sessions | Staff: 30 minutes idle, 12 hours at most. Customers: 14 days idle, 30 days at most. A sensitive change asks for a 2FA code if the last one is older than 10 minutes. | Shorter for accounts that can do more harm. |
+| A-023 | Login | After five wrong passwords or codes the account waits 1, then 5, then 15 minutes. Unknown emails are treated the same way. | Slows guessing without revealing who has an account. |
+| A-024 | Database | The API's rights are set table by table after each migration. `audit_logs`, `consents` and `organisation_reviews` can only be added to and read. | Requirement SEC-4, criterion 3. |
+| A-025 | Messages, files | Until the provider accounts exist, emails, SMS and business documents are saved in `healthcare-api/.local`. The API refuses to start in production with these test adapters. | Phase 5 connects SES and MSG91. Private S3 storage comes with hosting. |
+| A-026 | Browser safety | Every page allows only scripts marked for that one response. Pages are therefore rendered per request, while their data can still be cached. | Blocks injected scripts. The effect on storefront speed is measured in Phase 4. |
+| A-027 | Privacy | Completing a deletion request replaces the person's details with an empty record. An owner of a live business must close it first. | Later tax records need something to point to. The adviser must confirm the retention rules (R-003). |
+| A-028 | Roles | Changing an employee's role is limited to the Superadmin, like permissions and modules. An Admin chooses Manager or Staff only when inviting. | Protected rules 1 and 3. |
+| A-029 | Catalogue | Only people who can approve a product may change one that is already on sale. Others prepare drafts. | A change to a live label or claim needs the same check as the first one. |
+| A-030 | Pricing | Business prices come from the assigned list, then the default wholesale list, then the retail price without GST. | Completes A-014. |
+| A-031 | Pricing | When several discounts fit, only the best one applies. Discounts are not added together. | Stops accidental selling below cost. |
+| A-032 | Import | If any row of a product is wrong, that whole product is skipped. Prices in a file need the `pricing` update right. | No half-imported products, and import is not a way around permissions. |
+| A-033 | Stock | When a product is in several categories, the strictest shelf life limit applies. | The safe choice for customers. |
+| A-034 | Worker | Scheduled jobs are claimed in MySQL. No queue library is used yet. | Few jobs, and several workers can still run safely. Reviewed in Phase 5 with the outbox. |
+| A-035 | Privacy | A consent record names the published policy version, such as `terms-4`. Before the first publication it is `draft-1`. | Shows exactly which text a customer accepted. |
+| A-036 | CMS | Pages are built from fixed kinds of sections. There is no section for HTML or scripts. | Meets the CMS safety rule and keeps the design consistent. |
+| A-037 | Enquiries | The contact, product question and feedback forms go to one Enquiries screen in the admin panel. In Phase 6 they become leads. | Staff can answer customers before the CRM exists. |
+| A-038 | Reviews | Only a customer who received the product can review it. Nobody can write one until orders exist in Phase 5. Staff check every review before it is shown. | Keeps the "verified buyer" label true. |
+| A-039 | Delivery | The PIN code check uses a test courier until Shiprocket is connected. If the courier does not answer, the page says that the date is confirmed later. | The product page must work without the courier. |
+| A-040 | Privacy | Completing a deletion request also removes the person's wishlist, reviews and enquiries. | They have no legal reason to be kept. |
+| A-041 | Development | `npm run db:sample` adds products marked "Sample" to an empty local database. It refuses to run in production. | The store can be tried out before real products exist. |
+| A-042 | Accounts | A new email address needs the current password, then a link sent to the new address, then the password again. The old address is told each time. | A stolen session or a mistyped address cannot take over an account. |
+| A-043 | Businesses | Invitations end after 30 days. The owner sees every address they invited, with no sign of whether it has an account. A declined invitation stays in the list as open. | Nobody can use invitations to find out who is a customer. |
+
+## Technical defaults chosen in Phase 5
+
+| ID | Area | Decision | Reason |
+|---|---|---|---|
+| A-044 | Orders | An order has one payment and is sent as a whole, in one shipment. Delivery charges and limits are settings, not tables. | Covers the first release without half-sent and half-paid orders. Split shipments can be added later. |
+| A-045 | Tax | The delivery charge takes the highest GST rate among the goods in the order and uses SAC 996812. The place of supply is the delivery state. Discounts lower the taxable value. | Delivery belongs to the goods. The accountant must confirm this. |
+| A-046 | Numbers | Order numbers are random, such as `HE-7K3M-Q2XD`. Invoices run in order for each financial year: `HE/26-27/000001`, and credit notes `HC/26-27/000001`. | Order numbers do not reveal how much is sold. Tax documents need a continuous series. |
+| A-047 | Invoices | The invoice is a page made for printing, with the browser's "Save as PDF". No PDF library is used. | One layout to maintain. Can be revisited if invoices must be attached to emails. |
+| A-048 | Guests | A guest opens an order with a private link sent by email. "Find your order" sends the link again and never says whether an order exists. | No account needed, and order numbers cannot be used to look up strangers. |
+| A-049 | Payments | Only a signed message from the provider marks an order as paid, or the worker asking the provider. The buyer's browser never does. A late payment confirms the order if the stock is still there, and is refunded otherwise. After a second payment or a wrong amount, staff are told to give it back in the provider's dashboard. | A changed browser request cannot create a paid order. |
+| A-050 | Refunds | Refunds above the limit need a second person. The limit counts all refunds of an order together. A cancellation by the buyer before dispatch is refunded without approval. A refund the bank sends back is then paid by hand. | A large refund cannot be split into small ones. |
+| A-051 | Refunds | Bank details for a manual refund are encrypted, shown only to people who may approve refunds, and deleted after payment. Each viewing is recorded. | Limits who sees bank details. |
+| A-052 | Messages | Every message is saved with the change that causes it and sent by the worker. Five retries over about five hours, then staff see it as failed and can send it again. | A crash cannot lose a message. In rare cases one can arrive twice. |
+| A-053 | Messages | SMS is sent only for confirmed, dispatched and refunded orders, and for codes. SMS texts carry no links. | Every SMS costs money and its text must be registered. |
+| A-054 | Complaints | A complaint gets a number and two deadlines: 48 hours to acknowledge and one month to solve. A new reply from the customer opens it again. | Completes A-015. |
+| A-055 | Settings | Figures that had no decision yet start at: quote needed for business orders above ₹50,000 before GST, refund approval above ₹2,000, stock held three days for a bank transfer, business delivery ₹100 for the first kilogram and ₹20 for each one after it. All can be changed in Settings. | The store must work before each value is decided. |
+| A-056 | Privacy | A deletion request is refused while an order, return, refund or complaint is open. Afterwards orders and invoices keep the name and address on them, and carts, messages and complaints are removed. | Tax records stay complete (R-003). |
+
 ## Open questions
 
 ### Details needed from the owner (no default possible)
@@ -112,9 +159,10 @@ Approved when the owner asked for Phase 1 to start.
 |---|---|---|
 | Q-002a | Status of GST, FSSAI and AYUSH-related licences: held, applied for or not yet? | Before launch (launch blocker) |
 | Q-005a | Target launch month. | Before the schedule is dated |
-| Q-006a | Is there an existing payment provider account? | Phase 5; apply early |
-| Q-009a | Dispatch state, accounting software, and whether e-invoicing applies (confirm with accountant). | Phase 2 database design |
-| Q-010a | Refund amount above which approval is required. | Phase 5 |
+| Q-006a | Is there an existing payment provider account? The store runs with test payments until there is one. | Before launch; apply early |
+| Q-009a | Dispatch state (set it in the admin panel under Settings), accounting software, and whether e-invoicing applies (confirm with accountant). | Before the first real invoice |
+| Q-010a | Confirm or change the starting values in A-055, above all the refund approval limit. | Before launch |
+| Q-011a | Accountant: confirm the GST treatment of delivery (A-045), issuing the invoice at dispatch, and whether the printed invoice needs a signature. | Before the first real invoice |
 
 ## Risks and blockers
 

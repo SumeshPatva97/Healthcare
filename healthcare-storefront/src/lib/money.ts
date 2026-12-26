@@ -7,3 +7,9 @@ export function formatPaise(paise: number): string {
     minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
   }).format(paise / 100);
 }
+
+/** Whole percent saved on the MRP, rounded down so it is never overstated. */
+export const savedPercent = (mrpPaise: number, pricePaise: number) => (mrpPaise > pricePaise ? Math.floor(((mrpPaise - pricePaise) * 100) / mrpPaise) : 0);
+
+/** 1800 becomes "18%". */
+export const formatRate = (basisPoints: number) => `${basisPoints / 100}%`;

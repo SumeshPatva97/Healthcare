@@ -1,21 +1,11 @@
 import { loadEnv } from "./config/env.js";
 import { createApp } from "./http/app.js";
-import { createDatabase, createRedis } from "./lib/dependencies.js";
-import { createLogger } from "./lib/logger.js";
+import { startServices } from "./start-services.js";
 
 const env = loadEnv(process.env);
-const logger = createLogger(env.LOG_LEVEL);
-const database = createDatabase(env.DATABASE_URL);
-const redis = createRedis(env.REDIS_URL, logger);
-
-const app = createApp({
-  logger,
-  allowedOrigins: [env.STOREFRONT_ORIGIN, env.ADMIN_ORIGIN],
-  health: {
-    database: async () => void (await database.$queryRaw`SELECT 1`),
-    redis: async () => void (await redis.ping()),
-  },
-});
+const { services, stop } = startServices(env);
+const { logger } = services;
+const app = createApp(services);
 
 const server = app.listen(env.PORT, (error?: Error) => {
   if (error) {
@@ -32,8 +22,7 @@ function shutdown(signal: string) {
   logger.info({ signal }, "Stopping");
   setTimeout(() => process.exit(1), 10_000).unref();
   server.close(async () => {
-    redis.disconnect();
-    await database.$disconnect();
+    await stop();
     process.exit(0);
   });
 }

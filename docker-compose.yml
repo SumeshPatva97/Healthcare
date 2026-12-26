@@ -4,9 +4,11 @@ name: healtheasy
 services:
   mysql:
     image: mysql:8.4
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--performance-schema=OFF", "--innodb-buffer-pool-size=128M"]
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--performance-schema=OFF", "--innodb-buffer-pool-size=128M", "--temptable-max-ram=64M", "--table-open-cache=800"]
     environment:
       TZ: UTC
+      # Without this, memory grows with every connection until it reaches the limit below.
+      MALLOC_ARENA_MAX: "2"
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run node scripts/setup-local.mjs first}
       MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?Run node scripts/setup-local.mjs first}
       MYSQL_MIGRATOR_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?Run node scripts/setup-local.mjs first}
@@ -16,7 +18,7 @@ services:
       - ./infra/mysql/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
       # The app account exists only after the first setup has finished.
-      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uhealtheasy_app -p$$MYSQL_APP_PASSWORD -e 'SELECT 1' healtheasy"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uhealtheasy_app -p$$MYSQL_APP_PASSWORD -e 'SELECT 1'"]
       interval: 5s
       timeout: 5s
       retries: 30
