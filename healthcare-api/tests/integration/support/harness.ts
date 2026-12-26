@@ -33,6 +33,7 @@ export function createHarness() {
   const texts: Sms[] = [];
   const files = new Map<string, Buffer>();
   const paymentFiles = new Map<string, string>();
+  const drafts = new Map<string, string>();
   const documents: DocumentStore = {
     put: async (key, data) => void files.set(key, data),
     async get(key) {
@@ -54,6 +55,7 @@ export function createHarness() {
     payments: createLocalPayments(keys, { read: async (name) => paymentFiles.get(name) ?? null, write: async (name, value) => void paymentFiles.set(name, value) }),
     messenger: { email: async (message) => void emails.push(message), sms: async (message) => void texts.push(message) },
     rateLimiter: createMemoryRateLimiter(),
+    drafts: { put: async (key, value) => void drafts.set(key, value), get: async (key) => drafts.get(key) ?? null },
     background: background.run,
     health: { database: async () => {}, redis: async () => {} },
     config: { storefrontOrigin: "http://localhost:3000", adminOrigin: "http://localhost:3001", internalApiKey: INTERNAL_KEY, production: false },

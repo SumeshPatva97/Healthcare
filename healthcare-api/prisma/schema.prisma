@@ -594,6 +594,8 @@ model Category {
   parentId        BigInt?   @map("parent_id") @db.UnsignedBigInt
   name            String    @db.VarChar(120)
   slug            String    @unique @db.VarChar(140)
+  /// Shown above the products of the category.
+  description     String?   @db.Text
   position        Int       @default(0)
   /// Shelf life limits for this category. Empty means the general setting.
   minShelfPercent Int?      @map("min_shelf_percent") @db.UnsignedTinyInt
@@ -1205,7 +1207,8 @@ model MediaAsset {
 
   products   ProductMedia[]
   banners    Banner[]
-  pageCovers PageVersion[]
+  pageCovers PageVersion[] @relation("Cover")
+  seoImages  PageVersion[] @relation("SeoImage")
 
   @@index([createdAt])
   @@map("media_assets")
@@ -1244,6 +1247,14 @@ model PageVersion {
   excerpt        String?  @db.VarChar(400)
   seoTitle       String?  @map("seo_title") @db.VarChar(70)
   seoDescription String?  @map("seo_description") @db.VarChar(170)
+  /// The picture for shared links. Empty means the cover.
+  seoImageId     BigInt?  @map("seo_image_id") @db.UnsignedBigInt
+  /// Where the original is, if this page is a copy of a page elsewhere.
+  canonical      String?  @db.VarChar(300)
+  /// Asks search engines to leave the page out.
+  noindex        Boolean  @default(false)
+  /// schema.org entries as staff pasted them. Always read and written out again before use.
+  schemaMarkup   String?  @map("schema_markup") @db.MediumText
   coverId        BigInt?  @map("cover_id") @db.UnsignedBigInt
   /// Safe content blocks, checked by the API. Never HTML.
   blocks         Json
@@ -1254,7 +1265,8 @@ model PageVersion {
   page        Page        @relation("Versions", fields: [pageId], references: [id], onDelete: Restrict)
   publishedOn Page?       @relation("Published")
   scheduledOn Page?       @relation("Scheduled")
-  cover       MediaAsset? @relation(fields: [coverId], references: [id], onDelete: Restrict)
+  cover       MediaAsset? @relation("Cover", fields: [coverId], references: [id], onDelete: Restrict)
+  seoImage    MediaAsset? @relation("SeoImage", fields: [seoImageId], references: [id], onDelete: Restrict)
   staff       StaffUser?  @relation(fields: [staffId], references: [id], onDelete: Restrict)
 
   @@unique([pageId, number])

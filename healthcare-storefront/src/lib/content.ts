@@ -42,9 +42,21 @@ export async function leaveFor(path: string): Promise<never> {
   notFound();
 }
 
-export const pageMetadata = (page: PageContent) => ({
-  title: page.seoTitle ?? page.title,
-  description: page.seoDescription ?? page.excerpt ?? undefined,
-  alternates: { canonical: siteUrl(page.path) },
-  ...(page.cover && { openGraph: { images: [siteUrl(page.cover.url)] } }),
-});
+export function pageMetadata(page: PageContent) {
+  const picture = page.seoImage ?? page.cover;
+  const about = { title: page.seoTitle ?? page.title, description: page.seoDescription ?? page.excerpt ?? undefined };
+  const address = siteUrl(page.canonical ?? page.path);
+  return {
+    ...about,
+    alternates: { canonical: address },
+    ...(page.noindex && { robots: { index: false } }),
+    openGraph: {
+      ...about,
+      siteName: "Healtheasy",
+      url: address,
+      ...(page.kind === "ARTICLE" ? { type: "article" as const, publishedTime: page.publishedAt ?? undefined } : { type: "website" as const }),
+      ...(picture && { images: [{ url: siteUrl(picture.url), width: picture.width, height: picture.height, alt: picture.alt }] }),
+    },
+    twitter: { card: picture ? ("summary_large_image" as const) : ("summary" as const) },
+  };
+}

@@ -34,6 +34,8 @@ const text = ["text", "text-muted", "accent-text", "herbal", "success", "warning
 const pairs = [
   ...text.flatMap((colour) => surfaces.map((surface) => [colour, surface, 4.5])),
   ["on-accent", "accent", 4.5],
+  ["on-bar", "bar", 4.5],
+  ["bar-link", "bar", 4.5],
   ["on-accent", "accent-hover", 4.5],
   ...["border-strong", "focus", "accent"].flatMap((colour) => surfaces.map((surface) => [colour, surface, 3])),
 ];

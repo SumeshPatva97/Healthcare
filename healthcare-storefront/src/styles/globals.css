@@ -17,6 +17,10 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-focus: var(--focus);
+  --color-bar: var(--bar);
+  --color-on-bar: var(--on-bar);
+  --color-bar-link: var(--bar-link);
   --font-sans: "Manrope Variable", system-ui, sans-serif;
 }
 

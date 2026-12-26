@@ -87,19 +87,21 @@ A record outside someone's scope returns 404, so its existence is not revealed.
 | GET, POST | `/v1/admin/stock`, `/stock/alerts`, `/batches`, `/batches/{id}/movements`, `/block`, `/unblock` | `stock` |
 | GET, POST | `/v1/admin/recalls` | `recalls`; a recall needs recent 2FA |
 | GET, POST, PUT | `/v1/admin/pages`, `/{id}`, `/{id}/restore-version`, `/{id}/preview-link`, `/{id}/slug`, `/{id}/archived` | `cms` |
+| PUT | `/v1/admin/pages/{id}/draft-preview` | `cms` update. Keeps what is being written for an hour, for the live preview. Saves nothing. |
+| POST, PUT | `/v1/admin/pages/{id}/duplicate`, `/{id}/article-date` | `cms` create; `cms` approve |
 | POST | `/v1/admin/pages/{id}/publish`, `/unpublish`, `/schedule` | `cms` approve |
 | GET, POST, PUT, DELETE | `/v1/admin/menus`, `/banners`, `/popups`, `/faqs`, `/redirects` | `cms`; anything visitors see needs approve |
 | GET, POST, PATCH | `/v1/admin/media`, `/uploads`, `/{id}` | `cms` |
 | GET, PATCH | `/v1/admin/settings` | `settings` |
 | GET | `/v1/store/categories`, `/products`, `/products/{slug}` | Anyone. Approved businesses see their own prices. |
-| GET | `/v1/store/content/layout`, `/pages/{slug}`, `/articles`, `/faqs`, `/redirect`, `/preview` | Public. A preview needs its signed link, which lasts one hour. |
+| GET | `/v1/store/content/layout`, `/pages/{slug}`, `/articles`, `/faqs`, `/redirect`, `/preview`, `/draft-preview` | Public. A preview needs its signed link, which lasts one hour. A draft preview needs a name that only its writer gets. |
 | POST | `/v1/store/newsletter`, `/confirm`, `/unsubscribe` | Public |
 
 ## 5. Phase 4
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/v1/store/products`, `/products/{slug}`, `/product-filters`, `/categories` | Public. Approved businesses see their own prices. |
+| GET | `/v1/store/products`, `/products/{slug}`, `/product-filters`, `/categories` | Public. Approved businesses see their own prices. A product names the `next` one in its category. |
 | GET | `/v1/store/sitemap` | Public |
 | GET, POST | `/v1/store/products/{slug}/reviews`, `/my-review` | Public to read, verified buyer to write |
 | GET, PUT, DELETE | `/v1/store/wishlist`, `/{productId}` | Customer |

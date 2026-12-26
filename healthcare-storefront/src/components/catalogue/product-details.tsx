@@ -31,9 +31,9 @@ function Nutrition({ nutrients, servingSize }: { nutrients: Product["nutrients"]
   );
 }
 
-/** Everything the label says. Parts without content are left out. */
-export function ProductDetails({ product, variant }: { product: Product; variant: Variant }) {
-  const { description, details, ingredients, nutrients, classification } = product;
+/** Everything the label says. Parts without content are left out. `description` is given when it is too long to stand beside the pictures. */
+export function ProductDetails({ product, variant, description }: { product: Product; variant: Variant; description?: string | null }) {
+  const { details, ingredients, nutrients, classification } = product;
   const company = (name: string | null, address: string | null) => [name, address].filter(Boolean).join(", ");
   const facts: [string, ReactNode][] = [
     ["Type", classification.name],

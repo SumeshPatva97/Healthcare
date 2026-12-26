@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Breadcrumbs } from "@/components/catalogue/breadcrumbs";
 import { ProductList } from "@/components/catalogue/product-list";
-import { readListing } from "@/lib/catalogue";
+import { TitleBar } from "@/components/title-bar";
+import { categoryTabs, readListing } from "@/lib/catalogue";
 import { loadCategories } from "@/lib/catalogue-public";
 import { listingMetadata } from "@/lib/catalogue-seo";
 
@@ -11,11 +13,12 @@ export async function generateMetadata({ searchParams }: PageProps<"/products">)
 
 export default async function ProductsPage({ searchParams }: PageProps<"/products">) {
   const listing = readListing(await searchParams);
-  const top = (await loadCategories()).filter(({ parentId }) => !parentId);
+  const tabs = categoryTabs(await loadCategories());
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-extrabold tracking-tight break-words">{listing.q ? `Results for “${listing.q}”` : "All products"}</h1>
-      <ProductList path="/products" listing={listing} within={top} />
+      <Breadcrumbs crumbs={[{ name: "Home", path: "/" }, { name: "Products", path: "/products" }]} />
+      <TitleBar as="h1">{listing.q ? `Results for “${listing.q}”` : "All products"}</TitleBar>
+      <ProductList path="/products" listing={listing} tabs={tabs} />
     </div>
   );
 }

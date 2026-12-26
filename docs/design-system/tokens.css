@@ -19,6 +19,9 @@
   --warning: #f5c26b;
   --danger: #ff9a9a;
   --focus: #7dd3fc;
+  --bar: #1c2b49;
+  --on-bar: #eaf0fa;
+  --bar-link: #5eead4;
   --glass: rgb(14 23 41 / 0.72);
   --glass-edge: rgb(234 240 250 / 0.14);
   --shadow: 0 16px 40px rgb(0 0 0 / 0.4);
@@ -42,6 +45,9 @@
   --warning: #7a4a00;
   --danger: #ab2015;
   --focus: #0369a1;
+  --bar: #14233d;
+  --on-bar: #ffffff;
+  --bar-link: #5eead4;
   --glass: rgb(255 255 255 / 0.78);
   --glass-edge: rgb(13 26 48 / 0.12);
   --shadow: 0 16px 40px rgb(13 26 48 / 0.12);

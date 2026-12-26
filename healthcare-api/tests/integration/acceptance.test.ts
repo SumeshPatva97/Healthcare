@@ -277,7 +277,7 @@ describe("website content", () => {
     const home = await db.page.findUniqueOrThrow({ where: { slug: "home" } });
     const path = `/v1/admin/pages/${home.publicId}`;
     const { body: page } = await manager.client.get(path);
-    const { body: draft } = await manager.client.put(path, { title: "Home", excerpt: null, seoTitle: null, seoDescription: null, coverId: null, blocks: [{ type: "text", text: mark }], basedOn: page.latest.number });
+    const { body: draft } = await manager.client.put(path, { title: "Home", excerpt: null, seoTitle: null, seoDescription: null, seoImageId: null, canonical: null, noindex: false, schemaMarkup: null, coverId: null, blocks: [{ type: "text", text: mark }], basedOn: page.latest.number });
     await manager.client.post(`${path}/publish`, { number: draft.latest.number });
     expect((await visitor.get("/v1/store/content/pages/home")).body.blocks).toEqual([{ type: "text", text: mark }]);
 

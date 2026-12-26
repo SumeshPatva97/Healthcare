@@ -10,11 +10,12 @@ const nextConfig: NextConfig = {
       headers: [
         { key: "Strict-Transport-Security", value: "max-age=31536000" },
         { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       ],
     },
+    // The preview is shown inside the admin panel. Its Content-Security-Policy names the only website that may do so.
+    { source: "/((?!preview$).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
   ],
 };
 

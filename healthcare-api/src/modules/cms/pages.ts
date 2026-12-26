@@ -6,6 +6,7 @@ import { busyTransaction } from "../../lib/transactions.js";
 import { writeAudit } from "../audit/audit.js";
 import { imageView, showImage } from "../media/routes.js";
 import { blockView, resolveBlocks } from "./blocks.js";
+import { readStructuredData } from "./structured-data.js";
 
 /** Where each kind of page lives on the website. */
 export const pagePath = ({ kind, slug }: { kind: PageKind; slug: string }) =>
@@ -20,21 +21,36 @@ export const contentView = z
     excerpt: z.string().nullable(),
     seoTitle: z.string().nullable(),
     seoDescription: z.string().nullable(),
+    /** The picture for shared links. Empty means the cover image. */
+    seoImage: orNull(imageView),
+    /** Where the original of this page is, if that is somewhere else. */
+    canonical: z.string().nullable(),
+    /** True for a page that search engines should leave out. */
+    noindex: z.boolean(),
+    /** Extra schema.org entries, added by staff. */
+    structuredData: z.array(z.record(z.string(), z.unknown())),
     cover: orNull(imageView),
     blocks: z.array(blockView),
     publishedAt: dateTime.nullable(),
+    updatedAt: dateTime,
   })
   .openapi("PageContent");
 
-export async function showContent(tx: Transaction, page: { kind: PageKind; slug: string; publishedAt: Date | null }, version: PageVersion & { cover: Prisma.MediaAssetGetPayload<object> | null }) {
+type Asset = Prisma.MediaAssetGetPayload<object> | null;
+type Content = Omit<PageVersion, "id" | "pageId" | "number" | "staffId" | "coverId" | "seoImageId" | "blocks"> & { blocks: unknown };
+
+export async function showContent(tx: Transaction, page: { kind: PageKind; slug: string; publishedAt: Date | null }, version: Content & { cover: Asset; seoImage: Asset }) {
   return {
     ...version,
     kind: page.kind,
     slug: page.slug,
     path: pagePath(page),
     cover: version.cover && showImage(version.cover),
+    seoImage: version.seoImage && showImage(version.seoImage),
+    structuredData: version.schemaMarkup ? readStructuredData(version.schemaMarkup).entries : [],
     blocks: await resolveBlocks(tx, version.blocks),
     publishedAt: page.publishedAt?.toISOString() ?? null,
+    updatedAt: version.createdAt.toISOString(),
   };
 }
 

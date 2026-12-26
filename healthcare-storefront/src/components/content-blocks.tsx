@@ -1,11 +1,17 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { signUp } from "@/app/newsletter/actions";
 import type { components } from "@/lib/api/schema";
 import { api } from "@/lib/api/server";
 import { loadCategories } from "@/lib/catalogue-public";
 import { loadLayout, type PageContent } from "@/lib/content";
+import { outline, type OutlineEntry } from "@/lib/content-outline";
+import { pageEntries } from "@/lib/content-seo";
 import { formatDate } from "@/lib/labels";
+import { JsonLd } from "./catalogue/json-ld";
+import {
+  ActionSection, AuthorSection, below, ButtonLink, CalloutSection, CardsSection, ContentsSection, HeadingSection, ImageSection, Paragraphs, PointsSection, ProsConsSection,
+  QuestionList, READING, Section, ShareSection, SplitSection, TableSection, Title, type HeadingLevel,
+} from "./content-sections";
 import { EnquiryForm } from "./enquiry-form";
 import { FormattedText } from "./formatted-text";
 import { Picture } from "./picture";
@@ -13,15 +19,6 @@ import { ProductGrid } from "./product-card";
 import { ActionForm, FormCheckbox, FormField } from "./ui/action-form";
 
 type Block = components["schemas"]["ContentBlock"];
-const READING = "max-w-2xl";
-const linkButton = "inline-flex min-h-11 items-center rounded-xl bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover";
-
-const Title = ({ children }: { children: ReactNode }) => children && <h2 className="text-2xl font-extrabold tracking-tight">{children}</h2>;
-const ButtonLink = ({ linkLabel, href }: { linkLabel: string | null; href: string | null }) => linkLabel && href && <Link href={href} className={linkButton}>{linkLabel}</Link>;
-
-type HeadingLevel = "h2" | "h3";
-/** Cards come one level below the title of their section, if it has one. */
-const below = (title: string | null): HeadingLevel => (title ? "h3" : "h2");
 
 export function ArticleList({ articles, heading: Heading = "h3" }: { articles: components["schemas"]["ArticleSummary"][]; heading?: HeadingLevel }) {
   return (
@@ -71,17 +68,7 @@ async function Faqs({ title, topic }: { title: string | null; topic: string | nu
   const { data } = await api.GET("/v1/store/content/faqs");
   const rows = (data?.data ?? []).filter((row) => !topic || row.topic === topic);
   if (!rows.length) return null;
-  return (
-    <section className={`space-y-4 ${READING}`}>
-      <Title>{title}</Title>
-      {rows.map((row) => (
-        <details key={row.id} className="rounded-xl border border-line bg-surface p-4">
-          <summary className="cursor-pointer font-semibold">{row.question}</summary>
-          <p className="mt-3 whitespace-pre-line">{row.answer}</p>
-        </details>
-      ))}
-    </section>
-  );
+  return <QuestionList title={title} items={rows.map(({ question, answer }) => ({ question, answer: <p className="whitespace-pre-line">{answer}</p> }))} />;
 }
 
 async function Banners() {
@@ -101,24 +88,44 @@ async function Banners() {
   );
 }
 
-function BlockView({ block, preview }: { block: Block; preview: boolean }) {
+type BlockProps = { block: Block; page: PageContent; entries: OutlineEntry[]; preview: boolean };
+
+function BlockView({ block, page, entries, preview }: BlockProps) {
   switch (block.type) {
-    case "heading": {
-      const Heading = block.level === 2 ? "h2" : "h3";
-      return <Heading className={`font-bold ${READING} ${block.level === 2 ? "text-2xl" : "text-xl"}`}>{block.text}</Heading>;
-    }
+    case "heading":
+      return <HeadingSection {...block} />;
     case "text":
-      return <div className={`space-y-4 ${READING}`}>{block.text.split(/\n{2,}/).map((part, index) => <p key={index} className="whitespace-pre-line"><FormattedText text={part} /></p>)}</div>;
+      return <div className={`space-y-4 ${READING}`}><Paragraphs text={block.text} /></div>;
     case "list": {
       const List = block.numbered ? "ol" : "ul";
-      return <List className={`space-y-2 pl-6 ${READING} ${block.numbered ? "list-decimal" : "list-disc"}`}>{block.items.map((item, index) => <li key={index}><FormattedText text={item} /></li>)}</List>;
+      return <List className={`space-y-2 pl-6 text-left ${READING} ${block.numbered ? "list-decimal" : "list-disc"}`}>{block.items.map((item, index) => <li key={index}><FormattedText text={item} /></li>)}</List>;
     }
     case "image":
-      return block.image && <figure className={READING}><Picture image={block.image} />{block.caption && <figcaption className="mt-2 text-sm text-muted">{block.caption}</figcaption>}</figure>;
+      return <ImageSection {...block} />;
     case "quote":
       return <figure className={READING}><blockquote className="text-xl font-semibold">{block.text}</blockquote>{block.by && <figcaption className="mt-2 text-muted">{block.by}</figcaption>}</figure>;
     case "callout":
-      return <aside className={`space-y-3 rounded-2xl border border-line bg-raised p-5 ${READING}`}>{block.title && <p className="font-bold">{block.title}</p>}<p className="whitespace-pre-line"><FormattedText text={block.text} /></p><ButtonLink {...block} /></aside>;
+      return <CalloutSection {...block} />;
+    case "split":
+      return <SplitSection {...block} />;
+    case "points":
+      return <PointsSection {...block} />;
+    case "cards":
+      return <CardsSection {...block} />;
+    case "table":
+      return <TableSection {...block} />;
+    case "prosCons":
+      return <ProsConsSection {...block} />;
+    case "questions":
+      return <QuestionList title={block.title} items={block.items.map(({ question, answer }) => ({ question, answer: <Paragraphs text={answer} /> }))} />;
+    case "action":
+      return <ActionSection {...block} />;
+    case "author":
+      return <AuthorSection {...block} />;
+    case "contents":
+      return <ContentsSection title={block.title} entries={entries} />;
+    case "share":
+      return <ShareSection title={block.title} page={page} />;
     case "hero":
       return (
         <section className="grid items-center gap-8 py-6 md:grid-cols-2">
@@ -134,20 +141,24 @@ function BlockView({ block, preview }: { block: Block; preview: boolean }) {
       return <Faqs title={block.title} topic={block.topic} />;
     case "newsletter":
       return (
-        <section className={`space-y-4 rounded-2xl border border-line bg-surface p-5 ${READING}`}>
+        <section className={`space-y-4 rounded-2xl border border-line bg-surface p-5 text-left ${READING}`}>
           <Title>{block.title}</Title>
           {block.text && <p className="text-muted">{block.text}</p>}
           <ActionForm action={signUp} submitLabel="Sign up"><FormField label="Email" name="email" type="email" required autoComplete="email" /><FormCheckbox name="consent" required label="Send me the Healtheasy newsletter. I can stop it at any time." /></ActionForm>
         </section>
       );
-    case "enquiry":
-      return (
-        <section className={`space-y-4 rounded-2xl border border-line bg-surface p-5 ${READING}`}>
+    case "enquiry": {
+      const form = (
+        <section className={`relative space-y-4 rounded-2xl border border-line bg-surface p-5 text-left ${READING}`}>
           <Title>{block.title}</Title>
           {block.text && <p className="text-muted">{block.text}</p>}
           <EnquiryForm kind={block.kind} />
         </section>
       );
+      if (!block.image) return form;
+      // The picture only decorates. The form keeps its own solid background, so it stays readable on any picture.
+      return <div className="relative overflow-hidden rounded-2xl p-4 sm:p-10"><Picture image={{ ...block.image, alt: "" }} className="absolute inset-0 size-full! max-w-none! rounded-none! object-cover" />{form}</div>;
+    }
     case "products":
       return <Products {...block} preview={preview} />;
     case "categories":
@@ -158,12 +169,21 @@ function BlockView({ block, preview }: { block: Block; preview: boolean }) {
 export function ContentPage({ page, preview = false }: { page: PageContent; preview?: boolean }) {
   // A large opening section already shows the title of the home page.
   const showTitle = page.kind !== "HOME" || page.blocks[0]?.type !== "hero";
+  const headings = outline(page.blocks);
+  const entries = headings.filter((entry) => entry !== null);
   return (
-    <article className="space-y-8">
-      <h1 className={showTitle ? "text-3xl font-extrabold tracking-tight text-balance sm:text-5xl" : "sr-only"}>{page.title}</h1>
-      {page.kind === "ARTICLE" && page.publishedAt && <p className="text-muted">{formatDate(page.publishedAt)}</p>}
-      {page.cover && <Picture image={page.cover} priority />}
-      {page.blocks.map((block, index) => <BlockView key={index} block={block} preview={preview} />)}
+    <article>
+      {!preview && pageEntries(page).map((entry, index) => <JsonLd key={index} data={entry} />)}
+      <header className="space-y-8">
+        <h1 className={showTitle ? "text-3xl font-extrabold tracking-tight text-balance sm:text-5xl" : "sr-only"}>{page.title}</h1>
+        {page.kind === "ARTICLE" && page.publishedAt && <p className="text-muted">{formatDate(page.publishedAt)}</p>}
+        {page.cover && <Picture image={page.cover} priority />}
+      </header>
+      {page.blocks.map((block, index) => (
+        <Section key={index} look={block.look} id={headings[index]?.id} first={index === 0 && !showTitle && !page.cover}>
+          <BlockView block={block} page={page} entries={entries} preview={preview} />
+        </Section>
+      ))}
     </article>
   );
 }

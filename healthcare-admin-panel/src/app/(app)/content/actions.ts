@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { jsonFrom, listFrom, numberFrom, optionalFrom, submit, textFrom, timeFrom, typedValues, type FormState } from "@/lib/api/form";
 import { save } from "@/lib/api/protected-submit";
+import type { PickerImage } from "@/components/ui/image-picker";
 import type { components } from "@/lib/api/schema";
 import { api } from "@/lib/api/server";
 import { rawFile } from "@/lib/api/upload";
@@ -36,7 +37,8 @@ export const savePage = async (_state: FormState, form: FormData): Promise<FormS
         ...path(form),
         body: {
           basedOn: numberFrom(form, "basedOn"), title: textFrom(form, "title"), excerpt: optionalFrom(form, "excerpt"), seoTitle: optionalFrom(form, "seoTitle"),
-          seoDescription: optionalFrom(form, "seoDescription"), coverId: optionalFrom(form, "coverId"), blocks: jsonFrom<Block>(form, "blocks"),
+          seoDescription: optionalFrom(form, "seoDescription"), seoImageId: optionalFrom(form, "seoImageId"), canonical: optionalFrom(form, "canonical"), noindex: textFrom(form, "noindex") === "yes", schemaMarkup: optionalFrom(form, "schemaMarkup"),
+          coverId: optionalFrom(form, "coverId"), blocks: jsonFrom<Block>(form, "blocks"),
         },
       }),
     "Draft saved. Visitors do not see it until it is published.",
@@ -65,6 +67,57 @@ export async function previewPage(_state: FormState, form: FormData): Promise<Fo
   );
   if (url) redirect(url);
   return state;
+}
+
+/** Sends what is typed at this moment, so the preview can show it. Nothing is saved. */
+export async function previewDraft(pageId: string, form: FormData): Promise<{ url?: string; incomplete: number[]; message?: string }> {
+  let answer: { url: string; incomplete: number[] } | undefined;
+  const body = { title: textFrom(form, "title"), excerpt: optionalFrom(form, "excerpt"), coverId: optionalFrom(form, "coverId"), blocks: jsonFrom<unknown>(form, "blocks") };
+  const { ok, message } = await submit(
+    form,
+    async () => {
+      const result = await api.PUT("/v1/admin/pages/{id}/draft-preview", { params: { path: { id: pageId } }, body });
+      answer = result.data;
+      return result;
+    },
+    "",
+  );
+  return answer ?? { incomplete: [], message: ok ? undefined : message };
+}
+
+export async function duplicatePage(_state: FormState, form: FormData): Promise<FormState> {
+  let copy = "";
+  const state = await submit(
+    form,
+    async () => {
+      const result = await api.POST("/v1/admin/pages/{id}/duplicate", path(form));
+      copy = result.data?.id ?? "";
+      return result;
+    },
+    "Copied.",
+  );
+  if (copy) redirect(`/content/${copy}`);
+  return state;
+}
+export async function changeDate(_state: FormState, form: FormData): Promise<FormState> {
+  const date = timeFrom(form, "date");
+  if (!date) return { message: "Choose a date and time.", fields: { date: "Choose a date and time." }, values: typedValues(form) };
+  return save(form, () => api.PUT("/v1/admin/pages/{id}/article-date", { ...path(form), body: { date } }), "Date changed.");
+}
+
+export async function findImages(q: string): Promise<PickerImage[]> {
+  const { data } = await api.GET("/v1/admin/media", { params: { query: { q: q.slice(0, 100), pageSize: 50 } } });
+  return data?.data ?? [];
+}
+/** Adds an image from inside the page editor, and tells the editor which one it is. */
+export async function addImage(form: FormData): Promise<FormState & { image?: PickerImage }> {
+  let image: PickerImage | undefined;
+  const state = await uploadWith(form, async (call) => {
+    const result = await call();
+    image = result.data;
+    return result;
+  });
+  return { ...state, image };
 }
 
 export async function saveMenu(_state: FormState, form: FormData): Promise<FormState> {
@@ -102,11 +155,14 @@ export async function removeItem(_state: FormState, form: FormData): Promise<For
   return save(form, remove, "Deleted.");
 }
 
-export async function uploadMedia(_state: FormState, form: FormData): Promise<FormState> {
+type Upload = () => ReturnType<typeof sendImage>;
+const sendImage = (file: File, alt: string) => api.POST("/v1/admin/media/uploads", { params: { query: { fileName: file.name.slice(-150), alt } }, ...rawFile(file) });
+async function uploadWith(form: FormData, run: (call: Upload) => ReturnType<Upload>): Promise<FormState> {
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { message: "Choose a file.", fields: { file: "Choose a file." }, values: typedValues(form) };
   if (file.size > 5 * 1024 * 1024) return { message: "The file is too big.", fields: { file: "Use a file of 5 MB or less." }, values: typedValues(form) };
-  return save(form, () => api.POST("/v1/admin/media/uploads", { params: { query: { fileName: file.name.slice(-150), alt: textFrom(form, "alt") } }, ...rawFile(file) }), "Image added.");
+  return save(form, () => run(() => sendImage(file, textFrom(form, "alt"))), "Image added.");
 }
+export const uploadMedia = async (_state: FormState, form: FormData): Promise<FormState> => uploadWith(form, (call) => call());
 export const saveMedia = async (_state: FormState, form: FormData): Promise<FormState> =>
   save(form, () => api.PATCH("/v1/admin/media/{id}", { ...path(form), body: { alt: textFrom(form, "alt"), archived: textFrom(form, "archived") === "yes" } }), "Saved.");

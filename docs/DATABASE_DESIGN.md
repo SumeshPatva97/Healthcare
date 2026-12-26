@@ -35,7 +35,7 @@ Only the owning module writes to its tables. Other modules call that module's se
 | Shipping | `shipments`, `shipment_events`. Delivery charges are settings, and an order is sent as a whole (A-044). |
 | Returns | `return_requests`, `return_items`, `return_photos`, `return_inspections` |
 | Invoicing | `invoice_series`, `invoices`, `invoice_lines`, `credit_notes`, `credit_note_lines` |
-| CMS | `pages` (also holds policies and articles), `page_versions`, `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
+| CMS | `pages` (also holds policies and articles), `page_versions` (content and search engine settings, published together), `menu_items`, `banners`, `faqs`, `popups`, `redirects`, `media_assets` |
 | CRM | `leads` (also holds the source and the open reminder), `lead_activities` (messages from people and what staff did), `newsletter_subscribers`; R2 adds `campaigns` and `assignment_rules` |
 | Support | `grievances`, `grievance_messages` |
 | Platform | `audit_logs`, `login_throttles`, `notification_templates`, `notification_outbox`, `idempotency_keys`, `settings`, `job_runs` |

@@ -66,7 +66,7 @@ try {
   const [warehouse, classes, today] = [await db.warehouse.findFirstOrThrow(), await db.regulatoryClass.findMany(), indiaDate()];
   const brands = await Promise.all(BRANDS.map((name, index) => db.brand.upsert({ where: { name }, update: {}, create: { name, slug: name.toLowerCase().replaceAll(" ", "-"), ownership: index === 1 ? "THIRD_PARTY" : "OWNED" } })));
   const categories = new Map<string, bigint>();
-  for (const [index, [slug, name]] of Object.entries(CATEGORIES).entries()) categories.set(slug, (await db.category.upsert({ where: { slug }, update: {}, create: { slug, name, position: index } })).id);
+  for (const [index, [slug, name]] of Object.entries(CATEGORIES).entries()) categories.set(slug, (await db.category.upsert({ where: { slug }, update: {}, create: { slug, name, position: index, description: `Sample text about ${name.toLowerCase()}.\n\nWrite your own under Catalogue setup in the admin panel.` } })).id);
   const taxes = new Map<string, bigint>();
   for (const { hsn } of KINDS) {
     const row = await db.taxClass.upsert({ where: { hsnCode: hsn }, update: {}, create: { hsnCode: hsn, name: "Sample rate, not checked", rates: { create: { rateBasisPoints: 500, startsOn: new Date("2026-01-01") } } } });

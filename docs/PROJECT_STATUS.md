@@ -168,6 +168,19 @@ The [test report](TEST_REPORT.md) has the evidence for every Release 1 criterion
 
 Known gaps are listed at the end of the test report. Fixes from the legal adviser wait for the adviser's answer.
 
+## Additions after Phase 8
+
+Asked for by the owner on 2026-12-26, with another project as the example.
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| A-01 | Page editor with 24 kinds of sections, their look, dragging and copying | Tested | Integration and component tests, browser journey, accessibility scan in both themes, phone width |
+| A-02 | Live preview of unsaved text, in three widths | Tested | Integration and component tests, browser journey; other pages still refuse to be framed |
+| A-03 | Search engine settings, structured data and sitemap rules | Tested | Integration and component tests, browser journey |
+| A-04 | Duplicate a page, change the date of an article, filter the list | Tested | Integration tests, browser journey |
+| A-05 | Back button on every page of the admin panel below a list | Tested | Component test over all pages |
+| A-06 | New layout of the product list and the product page, after two pictures from the owner | Tested | Integration and component tests, browser check with several pictures and long texts, accessibility scan in both themes, phone width |
+
 ## Later phases
 
 Phase 9 is set out in the [development plan](DEVELOPMENT_PLAN.md). Its tasks are added here when the phase before them is close to finished.

@@ -14,7 +14,7 @@ function FilterForm({ path, listing, choices }: FilterProps) {
   ];
   const countries = choices.countries.map((row) => ({ ...row, name: countryName(row.value) })).sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <form action={path} className="space-y-4">
+    <form action={path} className="grid gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto_auto] lg:items-end">
       {listing.q && <input type="hidden" name="q" value={listing.q} />}
       <SelectField filter label="Sort by" name="sort" defaultValue={listing.sort} options={Object.entries(sortLabels(Boolean(listing.q))).map(([value, label]) => ({ value, label }))} />
       <SelectField filter label="Brand" name="brand" defaultValue={listing.brand ?? ""} options={optionsFor("All brands", choices.brands, listing.brand)} />
@@ -26,19 +26,19 @@ function FilterForm({ path, listing, choices }: FilterProps) {
   );
 }
 
-/** Open beside the list on wide screens, folded away above it on phones. Only one of the two is ever visible. */
+/** One row above the list on wide screens, folded away on phones. Only one of the two is ever visible. */
 export function Filters(props: FilterProps) {
   const active = countFilters(props.listing);
   // A new key fills the boxes again after a link changes the address.
   const key = JSON.stringify(props.listing);
   return (
     <div key={key}>
-      <details className="rounded-2xl border border-line bg-surface lg:hidden">
+      <details className="rounded-xl border border-line bg-surface lg:hidden">
         <summary className="min-h-11 cursor-pointer p-4 font-semibold">Sort and filter{active > 0 && ` (${active} chosen)`}</summary>
         <div className="px-4 pb-4"><FilterForm {...props} /></div>
       </details>
-      <section aria-labelledby="filters" className="hidden rounded-2xl border border-line bg-surface p-5 lg:block">
-        <h2 id="filters" className="mb-4 text-lg font-bold">Sort and filter</h2>
+      <section aria-labelledby="filters" className="hidden rounded-xl border border-line bg-surface p-4 lg:block">
+        <h2 id="filters" className="sr-only">Sort and filter</h2>
         <FilterForm {...props} />
       </section>
     </div>

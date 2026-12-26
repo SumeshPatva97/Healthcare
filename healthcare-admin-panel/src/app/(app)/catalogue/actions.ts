@@ -18,6 +18,7 @@ export async function saveCategory(_state: FormState, form: FormData): Promise<F
   const body = {
     name: textFrom(form, "name"),
     slug: textFrom(form, "slug"),
+    description: textFrom(form, "description"),
     parentId: optionalFrom(form, "parentId"),
     position: Number(textFrom(form, "position")) || 0,
     minShelfPercent: optionalNumberFrom(form, "minShelfPercent"),

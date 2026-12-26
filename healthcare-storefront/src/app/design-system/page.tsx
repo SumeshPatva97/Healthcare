@@ -46,7 +46,7 @@ export default function DesignSystemPage() {
       </section>
       <section aria-labelledby="cards" className="space-y-4">
         <h2 id="cards" className="text-xl font-bold">Product cards</h2>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
           {samples.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       </section>

@@ -136,6 +136,17 @@ export async function findProducts(tx: Transaction, search: ProductSearch, { sor
   return { ids: idsOf(rows), total: Number(count?.total ?? 0) };
 }
 
+/** The product after this one among those sharing a category, in the order of "newest". */
+export async function findNext(tx: Transaction, lists: BuyerLists, { id, publishedAt, categories }: { id: bigint; publishedAt: Date | null; categories: { categoryId: bigint }[] }) {
+  if (!publishedAt || !categories.length) return null;
+  const [next] = await tx.$queryRaw<{ name: string; slug: string }[]>`
+    SELECT p.name, p.slug FROM products p
+    WHERE ${onSale({ lists })} AND ${chosen({ lists, categoryIds: categories.map(({ categoryId }) => categoryId) })}
+      AND (p.published_at < ${publishedAt} OR (p.published_at = ${publishedAt} AND p.id < ${id}))
+    ORDER BY p.published_at DESC, p.id DESC LIMIT 1`;
+  return next ?? null;
+}
+
 /** The choices for each filter. A count says how many products there are if that choice is made and the other filters stay. */
 export async function countChoices(tx: Transaction, search: ProductSearch) {
   type Row = { kind: string; value: string; name: string; position: unknown; count: unknown };

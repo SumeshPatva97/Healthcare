@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.10.0 (2026-12-26)
+
+- Product lists have a new layout: the way back in a dark bar, the title in a bar of its own, categories as tabs, filters in one row, and three large cards in a row with the saving on the picture.
+- Cards have "Add to cart" and "View" side by side. A product with several options has one button that leads to them.
+- The product page shows pictures with arrows on the left and price, quantity, type, brand and description on the right. A link leads to the next product in the category.
+- A category can have a text above its products. It is written under Catalogue setup in the admin panel.
+- After pulling, run `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
+## 0.9.0 (2026-12-26)
+
+- The page editor has ten new sections: text with image, cards, steps or key points, comparison table, pros and cons, questions of the page, call to action, table of contents, author and share buttons.
+- Older sections can do more: notices in five kinds, images in three widths, a heading with its last words in colour, a picture behind the contact form. Every section can have a background, centred text and more or less space.
+- Sections are chosen from a list with a short explanation, and can be dragged, copied, closed and added in between.
+- A live preview beside the form shows the page while it is written, as wide as a computer, tablet or phone. Nothing is saved or published by it.
+- A tab for search engines: title and description with a character count, a preview of the Google result, a picture for shared links, the address of the original, hiding from search engines, and structured data.
+- The store describes articles, their place in the website and their questions to search engines by itself.
+- Images can be searched and added without leaving the editor. The editor warns before unsaved work is lost.
+- Every page of the admin panel for adding or editing something has a back button at the top left. It leads to the list, with the same search and filters.
+- Pages can be duplicated, articles can get another date, and the list can be filtered by type and status.
+- Hiding an article and publishing it again no longer changes its date.
+- After pulling, run `node scripts/setup-local.mjs` in the main folder, and `npm run db:generate` and `npm run db:deploy` in `healthcare-api`.
+
 ## 0.8.0 (2026-12-26)
 
 - A security, money and accessibility review of all three apps. All high and medium problems are fixed; the [test report](TEST_REPORT.md) lists them.

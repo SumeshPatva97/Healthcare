@@ -15,6 +15,7 @@ export function offlineServices(overrides: Partial<Services> = {}): Services {
     messenger: { email: fail, sms: fail },
     documents: { put: fail, get: fail, delete: fail },
     media: { put: fail, get: fail },
+    drafts: { put: fail, get: fail },
     courier: { name: "none", estimate: fail, book: fail, cancel: fail, readMessage: () => null },
     payments: { name: "none", createOrder: fail, findPayment: fail, refund: fail, readMessage: () => null },
     rateLimiter: createMemoryRateLimiter(),

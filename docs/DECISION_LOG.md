@@ -169,6 +169,13 @@ Approved when the owner asked for Phase 1 to start.
 | A-073 | Privacy | Ended logins, used codes and unconfirmed newsletter sign-ups are deleted after 30 days, failed messages after 90 days. | Nothing personal is kept without a reason. |
 | A-074 | Payments | A payment that arrives after its order expired is also refunded when the coupon was used up meanwhile. Refines A-049. | The coupon limit holds. |
 | A-075 | Orders | The email about a cancellation by the buyer has a fixed reason. An unconfirmed guest gets none. | Strangers could otherwise send their own text from our address. |
+| A-076 | CMS | The page editor offers many kinds of sections and a few fixed looks, but no free HTML, colours or styles. | Pages keep the design, the contrast and the protection against scripts (CMS criterion 4). |
+| A-077 | CMS | Search engine settings belong to a version. They go live, are scheduled and are restored together with the content. | Someone who can only write drafts cannot take a public page out of Google. |
+| A-078 | CMS | Pasted structured data is checked, read and written out again. An entry of the same kind replaces the automatic one. | Pasted text never reaches the page as it is, and nothing is described twice. |
+| A-079 | CMS | The live preview is the real store page inside the admin panel. Unsaved text is kept in Redis for an hour. Only the preview address may be framed, and only by the admin panel. | The preview cannot differ from the website, and no other page can be framed. |
+| A-080 | CMS | Share buttons are plain links. | No other company sees a visitor before the visitor shares. |
+| A-081 | Catalogue | The product pages follow the layout of the owner's example, in our own colours. The MRP, GST, stock, net quantity and label details stay. | The example comes from a shop in another country; Indian rules ask for these details. |
+| A-082 | Catalogue | "Add to cart" on a card is only for a product with one option. | Nobody gets a size they did not choose. |
 
 ## Open questions
 

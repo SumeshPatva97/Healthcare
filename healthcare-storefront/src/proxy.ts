@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { COME_BACK, COME_BACK_SECONDS, RETURN_PAGE } from "./app/account/wishlist/come-back";
 
 /** Only scripts carrying this response's one-time number may run, so injected scripts are blocked. */
-export function contentSecurityPolicy(nonce: string, development: boolean, mediaOrigin = ""): string {
+export function contentSecurityPolicy(nonce: string, development: boolean, mediaOrigin = "", framedBy = "'none'"): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
@@ -14,7 +14,7 @@ export function contentSecurityPolicy(nonce: string, development: boolean, media
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${framedBy}`,
   ].join("; ");
 }
 
@@ -35,7 +35,9 @@ export function proxy(request: NextRequest) {
     return login;
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", process.env.MEDIA_ORIGIN);
+  // The admin panel shows the preview beside its editor. No other page may be framed.
+  const framedBy = request.nextUrl.pathname === "/preview" ? process.env.ADMIN_ORIGIN : undefined;
+  const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", process.env.MEDIA_ORIGIN, framedBy);
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);

@@ -4,6 +4,9 @@ import { countFilters, listingHref, type Listing, type Product } from "./catalog
 /** The full address of a page, for search engines and shared links. */
 export const siteUrl = (path: string) => new URL(path, process.env.SITE_URL || "http://localhost:3000").href;
 
+/** A text as one line, short enough for a search result. */
+export const shorten = (text: string | null) => text?.replaceAll(/\s+/g, " ").trim().slice(0, 160) || undefined;
+
 export type Crumb = { name: string; path: string };
 
 export const breadcrumbData = (crumbs: Crumb[]) => ({

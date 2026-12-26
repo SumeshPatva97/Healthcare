@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Price } from "@/components/catalogue/price";
 import { QuantityPrices } from "@/components/catalogue/quantity-prices";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard, ProductTiles } from "@/components/product-card";
 import type { ProductCardData, StorePrice } from "@/lib/catalogue";
 import { formatPaise, savedPercent } from "@/lib/money";
 
@@ -72,7 +72,21 @@ describe("ProductCard", () => {
     expect(screen.getByRole("button", { name: "Add to cart: Sample" })).toBeInTheDocument();
     rerender(<ProductCard product={{ ...product, availability: "OUT_OF_STOCK" }} />);
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("link", { name: "View: Sample" })).toHaveAttribute("href", "/products/sample");
     rerender(<ProductCard product={{ ...product, variantCount: 3, variantId: null }} />);
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("link", { name: "Options: Sample" })).toHaveAttribute("href", "/products/sample");
+  });
+
+  it("shows the saving on the picture, but never for a business price", () => {
+    const { container, rerender } = render(<ProductCard product={{ ...product, summary: "About it" }} />);
+    expect(container).toHaveTextContent(/^Save 12%SampleBrand, 1 kgAbout it₹2,199MRP ₹2,499Includes GST/);
+    rerender(<ProductCard product={{ ...product, from: business }} />);
+    expect(container).not.toHaveTextContent("Save");
+  });
+
+  it("has a small form that still says when a price has no GST in it", () => {
+    render(<ProductTiles products={[product, { ...product, id: "2", from: business, variantCount: 2 }]} />);
+    expect(screen.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(["Sample₹2,199", "SampleFrom ₹1,500 + GST"]);
   });
 });

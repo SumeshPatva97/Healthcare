@@ -9,6 +9,7 @@ import type { MediaStore } from "./media-store.js";
 import type { Messenger } from "./messenger.js";
 import type { PaymentProvider } from "./payments.js";
 import type { RateLimiter } from "./rate-limit.js";
+import type { TemporaryStore } from "./temporary-store.js";
 
 export type Database = PrismaClient;
 export type Transaction = Prisma.TransactionClient;
@@ -23,6 +24,8 @@ export type Services = {
   courier: Courier;
   payments: PaymentProvider;
   rateLimiter: RateLimiter;
+  /** Unsaved page drafts, for the live preview. */
+  drafts: TemporaryStore;
   /** Left out in tests, where every change must show at once. */
   memory?: AnswerMemory;
   health: { database: HealthCheck; redis: HealthCheck };

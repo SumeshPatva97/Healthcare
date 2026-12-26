@@ -79,6 +79,14 @@ export const usefulBreaks = ({ breaks, minQuantity }: StorePrice) =>
     .filter((_, index) => (breaks[index + 1]?.minQuantity ?? Infinity) > minQuantity)
     .map((row) => ({ ...row, minQuantity: Math.max(row.minQuantity, minQuantity) }));
 
+/** The tabs above a list: the categories below this one, or else those beside it. */
+export function categoryTabs(categories: Category[], category?: Category): { all: string; items: Category[] } {
+  const inside = (parent: Category | null | undefined) => categories.filter(({ parentId }) => parentId === (parent?.id ?? null));
+  const children = inside(category);
+  const top = category && !children.length ? categories.find(({ id }) => id === category.parentId) : category;
+  return { all: top ? `/categories/${top.slug}` : "/products", items: inside(top) };
+}
+
 const countries = new Intl.DisplayNames(["en-IN"], { type: "region", fallback: "code" });
 export function countryName(code: string): string {
   try {

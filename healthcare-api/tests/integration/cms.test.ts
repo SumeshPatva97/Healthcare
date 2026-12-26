@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 const visitor = h.client("customer");
 const paragraph = (text: string) => [{ type: "text", text }];
-const content = (title: string, blocks: unknown[], extra: object = {}) => ({ title, excerpt: null, seoTitle: null, seoDescription: null, coverId: null, blocks, ...extra });
+const content = (title: string, blocks: unknown[], extra: object = {}) => ({ title, excerpt: null, seoTitle: null, seoDescription: null, seoImageId: null, canonical: null, noindex: false, schemaMarkup: null, coverId: null, blocks, ...extra });
 
 async function createPage(kind = "PAGE") {
   const slug = `page-${randomUUID().slice(0, 8)}`;

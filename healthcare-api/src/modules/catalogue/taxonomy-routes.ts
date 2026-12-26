@@ -1,4 +1,4 @@
-import { idParams, publicId, slug, text } from "../../http/fields.js";
+import { idParams, optionalText, publicId, slug, text } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
 import { BrandOwnership, type Prisma } from "../../generated/prisma/client.js";
@@ -25,6 +25,7 @@ const categoryView = z
     id: publicId,
     name: z.string(),
     slug: z.string(),
+    description: z.string().nullable(),
     parentId: publicId.nullable(),
     position: z.number(),
     /** Empty means the parent's limits, or the general ones. */
@@ -37,6 +38,8 @@ const categoryView = z
 const categoryInput = z.object({
   name: text(120),
   slug,
+  /** Left as it is when missing. */
+  description: optionalText(2000).optional(),
   parentId: publicId.nullable(),
   position: z.number().int().min(0).max(10_000),
   minShelfPercent: shelfPercent,
@@ -164,7 +167,7 @@ export function taxonomyRoutes({ db }: Services): RouteDefinition[] {
           const before = showCategory(found(await tx.category.findUnique({ where: { publicId: params.id }, include: categoryInclude }), "category"));
           const { id: dbId } = await tx.category.findUniqueOrThrow({ where: { publicId: params.id }, select: { id: true } });
           const row = await tx.category.update({ where: { id: dbId }, data: { ...body, parentId: await findParent(tx, body.parentId, dbId) }, include: categoryInclude });
-          const changes = diff({ name: before.name, slug: before.slug, parentId: before.parentId, position: before.position, minShelfPercent: before.minShelfPercent, minShelfDays: before.minShelfDays }, body);
+          const changes = diff({ name: before.name, slug: before.slug, description: before.description, parentId: before.parentId, position: before.position, minShelfPercent: before.minShelfPercent, minShelfDays: before.minShelfDays }, body);
           if (changes && ("parentId" in changes || "minShelfPercent" in changes || "minShelfDays" in changes)) await refreshSellUntil(tx);
           if (changes) await writeAudit(tx, meta, { actor: staffActor(staff), action: "category.changed", entity: { type: "category", id: params.id }, changes });
           return showCategory(row);

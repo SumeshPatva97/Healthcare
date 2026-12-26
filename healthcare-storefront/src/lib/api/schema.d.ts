@@ -2441,6 +2441,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/content/draft-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What someone is writing at this moment, for the live preview in the admin panel */
+        get: {
+            parameters: {
+                query: {
+                    draft: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page as it would look */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageContent"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/store/content/articles": {
         parameters: {
             query?: never;
@@ -5094,6 +5141,7 @@ export interface paths {
                     "application/json": {
                         name: string;
                         slug: string;
+                        description?: string | null;
                         /** Format: uuid */
                         parentId: string | null;
                         position: number;
@@ -5157,6 +5205,7 @@ export interface paths {
                     "application/json": {
                         name: string;
                         slug: string;
+                        description?: string | null;
                         /** Format: uuid */
                         parentId: string | null;
                         position: number;
@@ -8299,6 +8348,7 @@ export interface paths {
                     q?: string;
                     kind?: "HOME" | "PAGE" | "POLICY" | "ARTICLE";
                     archived?: "true" | "false";
+                    status?: "DRAFT" | "SCHEDULED" | "PUBLISHED";
                 };
                 header?: never;
                 path?: never;
@@ -8435,6 +8485,11 @@ export interface paths {
                         excerpt: string | null;
                         seoTitle: string | null;
                         seoDescription: string | null;
+                        /** Format: uuid */
+                        seoImageId: string | null;
+                        canonical: string | null;
+                        noindex: boolean;
+                        schemaMarkup: string | null;
                         /** Format: uuid */
                         coverId: string | null;
                         blocks: components["schemas"]["ContentBlockInput"][];
@@ -8764,6 +8819,164 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Page"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pages/{id}/article-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the date an article shows, which also decides its place in the list */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        date: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Page"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pages/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a new draft with the content of this page */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new draft */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Page"];
+                    };
+                };
+                /** @description Any failure */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pages/{id}/draft-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Show what is being written, without saving it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        excerpt: string | null;
+                        /** Format: uuid */
+                        coverId: string | null;
+                        blocks: unknown[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The address of the preview. It stays the same while one person works on one page. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DraftPreview"];
                     };
                 };
                 /** @description Any failure */
@@ -15942,6 +16155,7 @@ export interface components {
             id: string;
             name: string;
             slug: string;
+            description: string | null;
             /** Format: uuid */
             parentId: string | null;
         };
@@ -16072,6 +16286,10 @@ export interface components {
                     value: string;
                 }[];
             }[];
+            next: {
+                name: string;
+                slug: string;
+            } | null;
         };
         SiteLayout: {
             header: {
@@ -16119,82 +16337,298 @@ export interface components {
             excerpt: string | null;
             seoTitle: string | null;
             seoDescription: string | null;
+            seoImage: components["schemas"]["Image"] | null;
+            canonical: string | null;
+            noindex: boolean;
+            structuredData: {
+                [key: string]: unknown;
+            }[];
             cover: components["schemas"]["Image"] | null;
             blocks: components["schemas"]["ContentBlock"][];
             /** Format: date-time */
             publishedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
         };
         ContentBlock: {
             /** @enum {string} */
             type: "heading";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             text: string;
+            accent?: string | null;
             level: 2 | 3;
         } | {
             /** @enum {string} */
             type: "text";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             text: string;
         } | {
             /** @enum {string} */
             type: "list";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             items: string[];
             numbered: boolean;
         } | {
             /** @enum {string} */
             type: "quote";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             text: string;
             by: string | null;
         } | {
             /** @enum {string} */
             type: "callout";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             text: string;
             linkLabel: string | null;
             href: string | null;
+            /** @enum {string} */
+            tone?: "NEUTRAL" | "INFO" | "SUCCESS" | "WARNING" | "DANGER";
+        } | {
+            /** @enum {string} */
+            type: "points";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            /** @enum {string} */
+            marker: "CHECK" | "NUMBER" | "DOT";
+            columns: number;
+            items: {
+                title: string;
+                text: string | null;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "table";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            columns: string[];
+            rows: string[][];
+            highlight: number | null;
+            note: string | null;
+        } | {
+            /** @enum {string} */
+            type: "prosCons";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            pros: string[];
+            cons: string[];
+        } | {
+            /** @enum {string} */
+            type: "questions";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            items: {
+                question: string;
+                answer: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "action";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string;
+            text: string | null;
+            linkLabel: string;
+            href: string;
+            secondLabel: string | null;
+            secondHref: string | null;
+        } | {
+            /** @enum {string} */
+            type: "contents";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+        } | {
+            /** @enum {string} */
+            type: "share";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
         } | {
             /** @enum {string} */
             type: "products";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             productIds: string[];
         } | {
             /** @enum {string} */
             type: "categories";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             categoryIds: string[];
         } | {
             /** @enum {string} */
             type: "banners";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
         } | {
             /** @enum {string} */
             type: "articles";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             count: number;
         } | {
             /** @enum {string} */
             type: "faqs";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             topic: string | null;
         } | {
             /** @enum {string} */
             type: "newsletter";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             text: string | null;
-        } | {
-            /** @enum {string} */
-            type: "enquiry";
-            title: string | null;
-            text: string | null;
-            /** @enum {string} */
-            kind: "CONTACT" | "FEEDBACK";
         } | {
             /** @enum {string} */
             type: "image";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             /** Format: uuid */
             imageId: string;
             caption: string | null;
+            /** @enum {string} */
+            size?: "SMALL" | "MEDIUM" | "FULL";
             image: components["schemas"]["Image"] | null;
         } | {
             /** @enum {string} */
             type: "hero";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string;
             text: string | null;
             linkLabel: string | null;
@@ -16202,6 +16636,84 @@ export interface components {
             /** Format: uuid */
             imageId: string | null;
             image: components["schemas"]["Image"] | null;
+        } | {
+            /** @enum {string} */
+            type: "split";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            text: string;
+            /** Format: uuid */
+            imageId: string;
+            /** @enum {string} */
+            side: "LEFT" | "RIGHT";
+            linkLabel: string | null;
+            href: string | null;
+            image: components["schemas"]["Image"] | null;
+        } | {
+            /** @enum {string} */
+            type: "author";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            name: string;
+            role: string | null;
+            text: string | null;
+            /** Format: uuid */
+            imageId: string | null;
+            image: components["schemas"]["Image"] | null;
+        } | {
+            /** @enum {string} */
+            type: "enquiry";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            text: string | null;
+            /** @enum {string} */
+            kind: "CONTACT" | "FEEDBACK";
+            /** Format: uuid */
+            imageId?: string | null;
+            image: components["schemas"]["Image"] | null;
+        } | {
+            /** @enum {string} */
+            type: "cards";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            columns: number;
+            items: {
+                tag: string | null;
+                title: string;
+                text: string | null;
+                /** Format: uuid */
+                imageId: string | null;
+                linkLabel: string | null;
+                href: string | null;
+                image: components["schemas"]["Image"] | null;
+            }[];
         };
         ArticleSummary: {
             slug: string;
@@ -16388,6 +16900,7 @@ export interface components {
             id: string;
             name: string;
             slug: string;
+            description: string | null;
             /** Format: uuid */
             parentId: string | null;
             position: number;
@@ -16799,9 +17312,15 @@ export interface components {
                 excerpt: string | null;
                 seoTitle: string | null;
                 seoDescription: string | null;
+                seoImage: components["schemas"]["Image"] | null;
+                canonical: string | null;
+                noindex: boolean;
+                schemaMarkup: string | null;
                 cover: components["schemas"]["Image"] | null;
                 blocks: components["schemas"]["ContentBlock"][];
             };
+            /** Format: date-time */
+            articleDate: string | null;
             publishedNumber: number | null;
             scheduledNumber: number | null;
             versions: {
@@ -16815,79 +17334,365 @@ export interface components {
         ContentBlockInput: {
             /** @enum {string} */
             type: "heading";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             text: string;
+            accent?: string | null;
             level: 2 | 3;
         } | {
             /** @enum {string} */
             type: "text";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             text: string;
         } | {
             /** @enum {string} */
             type: "list";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             items: string[];
             numbered: boolean;
         } | {
             /** @enum {string} */
             type: "quote";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             text: string;
             by: string | null;
         } | {
             /** @enum {string} */
             type: "callout";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             text: string;
             linkLabel: string | null;
             href: string | null;
+            /** @enum {string} */
+            tone?: "NEUTRAL" | "INFO" | "SUCCESS" | "WARNING" | "DANGER";
+        } | {
+            /** @enum {string} */
+            type: "points";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            /** @enum {string} */
+            marker: "CHECK" | "NUMBER" | "DOT";
+            columns: number;
+            items: {
+                title: string;
+                text: string | null;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "table";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            columns: string[];
+            rows: string[][];
+            highlight: number | null;
+            note: string | null;
+        } | {
+            /** @enum {string} */
+            type: "prosCons";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            pros: string[];
+            cons: string[];
+        } | {
+            /** @enum {string} */
+            type: "questions";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            items: {
+                question: string;
+                answer: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "action";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string;
+            text: string | null;
+            linkLabel: string;
+            href: string;
+            secondLabel: string | null;
+            secondHref: string | null;
+        } | {
+            /** @enum {string} */
+            type: "contents";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+        } | {
+            /** @enum {string} */
+            type: "share";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
         } | {
             /** @enum {string} */
             type: "products";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             productIds: string[];
         } | {
             /** @enum {string} */
             type: "categories";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             categoryIds: string[];
         } | {
             /** @enum {string} */
             type: "banners";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
         } | {
             /** @enum {string} */
             type: "articles";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             count: number;
         } | {
             /** @enum {string} */
             type: "faqs";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             topic: string | null;
         } | {
             /** @enum {string} */
             type: "newsletter";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string | null;
             text: string | null;
-        } | {
-            /** @enum {string} */
-            type: "enquiry";
-            title: string | null;
-            text: string | null;
-            /** @enum {string} */
-            kind: "CONTACT" | "FEEDBACK";
         } | {
             /** @enum {string} */
             type: "image";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             /** Format: uuid */
             imageId: string;
             caption: string | null;
+            /** @enum {string} */
+            size?: "SMALL" | "MEDIUM" | "FULL";
         } | {
             /** @enum {string} */
             type: "hero";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
             title: string;
             text: string | null;
             linkLabel: string | null;
             href: string | null;
             /** Format: uuid */
             imageId: string | null;
+        } | {
+            /** @enum {string} */
+            type: "split";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            text: string;
+            /** Format: uuid */
+            imageId: string;
+            /** @enum {string} */
+            side: "LEFT" | "RIGHT";
+            linkLabel: string | null;
+            href: string | null;
+        } | {
+            /** @enum {string} */
+            type: "author";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            name: string;
+            role: string | null;
+            text: string | null;
+            /** Format: uuid */
+            imageId: string | null;
+        } | {
+            /** @enum {string} */
+            type: "enquiry";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            text: string | null;
+            /** @enum {string} */
+            kind: "CONTACT" | "FEEDBACK";
+            /** Format: uuid */
+            imageId?: string | null;
+        } | {
+            /** @enum {string} */
+            type: "cards";
+            look?: {
+                /** @enum {string} */
+                background: "NONE" | "GRAY" | "TINT" | "OUTLINE";
+                /** @enum {string} */
+                align: "LEFT" | "CENTER";
+                /** @enum {string} */
+                space: "NORMAL" | "COMPACT" | "LARGE";
+            };
+            title: string | null;
+            columns: number;
+            items: {
+                tag: string | null;
+                title: string;
+                text: string | null;
+                /** Format: uuid */
+                imageId: string | null;
+                linkLabel: string | null;
+                href: string | null;
+            }[];
+        };
+        DraftPreview: {
+            url: string;
+            incomplete: number[];
         };
         PreviewLink: {
             url: string;

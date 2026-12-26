@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionForm, FormField, FormSelect } from "@/components/ui/action-form";
+import { ActionForm, FormField, FormSelect, FormTextArea } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { CheckboxGroup } from "@/components/ui/checkbox-group";
 import { NoAccess, PageTitle, Panel } from "@/components/ui/page-parts";
@@ -52,6 +52,7 @@ export default async function CataloguePage() {
         <FormField label="Shelf life to keep, in %" name="minShelfPercent" type="number" min={0} max={90} defaultValue={category?.minShelfPercent ?? ""} hint="Empty uses the general setting" />
         <FormField label="Shelf life to keep, in days" name="minShelfDays" type="number" min={0} max={365} defaultValue={category?.minShelfDays ?? ""} hint="Empty uses the general setting" />
       </div>
+      <FormTextArea label="Text above the products" name="description" rows={4} maxLength={2000} defaultValue={category?.description ?? ""} hint="Shown on the category's page in the store. Leave an empty line between paragraphs." />
     </ActionForm>
   );
   const archiveForm = (kind: "brands" | "categories", row: { id: string; archived: boolean }) =>

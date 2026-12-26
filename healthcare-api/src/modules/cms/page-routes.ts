@@ -1,7 +1,7 @@
 import { dateTime, idParams, listOf, optionalText, orNull, pageOf, pageQuery, publicId, slug, text } from "../../http/fields.js";
 import { z } from "../../http/openapi.js";
 import { defineRoute, type RouteDefinition } from "../../http/routes.js";
-import { PageKind, type Prisma } from "../../generated/prisma/client.js";
+import { PageKind, type PageVersion, type Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../lib/errors.js";
 import type { Services, Transaction } from "../../lib/services.js";
 import { busyTransaction } from "../../lib/transactions.js";
@@ -10,8 +10,10 @@ import type { StaffPrincipal } from "../access/staff-principal.js";
 import { writeAudit, type RequestMeta } from "../audit/audit.js";
 import { fieldError } from "../customers/helpers.js";
 import { imageView, showImage } from "../media/routes.js";
-import { assertBlockReferences, blocksInput, blockView, resolveBlocks } from "./blocks.js";
+import { assertBlockReferences, blocksInput, blockView, MOST_BLOCKS, resolveBlocks } from "./blocks.js";
+import { DRAFT_SECONDS, draftKey, usableBlocks, type Draft } from "./drafts.js";
 import { pagePath } from "./pages.js";
+import { readStructuredData, STRUCTURED_DATA_MAX } from "./structured-data.js";
 
 /** The home page, and the texts customers agree to when they register. */
 const FIXED = new Set(["home", "terms", "privacy-policy"]);
@@ -35,25 +37,49 @@ const detailView = summary
   .extend({
     latest: z.object({
       number: z.number(), title: z.string(), excerpt: z.string().nullable(), seoTitle: z.string().nullable(), seoDescription: z.string().nullable(),
+      seoImage: orNull(imageView), canonical: z.string().nullable(), noindex: z.boolean(), schemaMarkup: z.string().nullable(),
       cover: orNull(imageView), blocks: z.array(blockView),
     }),
+    /** The date an article shows. Also set once it was public, or chosen in advance. */
+    articleDate: dateTime.nullable(),
     publishedNumber: z.number().nullable(),
     scheduledNumber: z.number().nullable(),
     versions: z.array(z.object({ number: z.number(), title: z.string(), by: z.string().nullable(), createdAt: dateTime })),
   })
   .openapi("Page");
 
+const canonical = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((value) => value === "" || /^(?:\/(?![/\\])|https:\/\/)[^\s<>"\\]*$/.test(value), "Enter a page such as /about-us, or an address that starts with https://.")
+  .transform((value) => value || null)
+  .nullable();
+const schemaMarkup = z
+  .string()
+  .trim()
+  .max(STRUCTURED_DATA_MAX, `Use ${STRUCTURED_DATA_MAX} characters or fewer.`)
+  .superRefine((value, context) => {
+    const { problem } = value ? readStructuredData(value) : {};
+    if (problem) context.addIssue({ code: "custom", message: problem });
+  })
+  .transform((value) => value || null)
+  .nullable();
 const contentInput = z.object({
   title: text(200),
   excerpt: optionalText(400),
   seoTitle: optionalText(70),
   seoDescription: optionalText(170),
+  seoImageId: publicId.nullable(),
+  canonical,
+  noindex: z.boolean(),
+  schemaMarkup,
   coverId: publicId.nullable(),
   blocks: blocksInput,
 });
 const versionNumber = z.number().int().min(1);
 const include = {
-  versions: { orderBy: { number: "desc" }, take: 100, include: { cover: true, staff: { select: { name: true } } } },
+  versions: { orderBy: { number: "desc" }, take: 100, include: { cover: true, seoImage: true, staff: { select: { name: true } } } },
   publishedVersion: true,
   scheduledVersion: true,
 } satisfies Prisma.PageInclude;
@@ -82,7 +108,11 @@ function show(row: ShortRow) {
   };
 }
 
-export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
+/** Everything a new version takes over from an earlier one. */
+const copyOf = ({ title, excerpt, seoTitle, seoDescription, seoImageId, canonical, noindex, schemaMarkup, coverId, blocks }: PageVersion) =>
+  ({ title, excerpt, seoTitle, seoDescription, seoImageId, canonical, noindex, schemaMarkup, coverId, blocks: blocks as Prisma.InputJsonArray });
+
+export function pageRoutes({ db, keys, config, drafts }: Services): RouteDefinition[] {
   const read = { kind: "staff", permission: "cms:read" } as const;
   const update = { kind: "staff", permission: "cms:update" } as const;
   const publish = { kind: "staff", permission: "cms:approve" } as const;
@@ -93,7 +123,8 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
     const latest = row.versions[0]!;
     return {
       ...show(row),
-      latest: { ...latest, cover: latest.cover && showImage(latest.cover), blocks: await resolveBlocks(tx, latest.blocks) },
+      latest: { ...latest, cover: latest.cover && showImage(latest.cover), seoImage: latest.seoImage && showImage(latest.seoImage), blocks: await resolveBlocks(tx, latest.blocks) },
+      articleDate: row.publishedAt?.toISOString() ?? null,
       publishedNumber: row.publishedVersion?.number ?? null,
       scheduledNumber: row.scheduledVersion?.number ?? null,
       versions: row.versions.map(({ number, title, staff, createdAt }) => ({ number, title, by: staff?.name ?? null, createdAt: createdAt.toISOString() })),
@@ -115,10 +146,10 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
   const assertPublishable = (version: { blocks: unknown }) => {
     if (!Array.isArray(version.blocks) || !version.blocks.length) throw new AppError("CONFLICT", "This page is empty. Add some content first.");
   };
-  const cover = async (tx: Transaction, id: string | null) => {
+  const imageKey = async (tx: Transaction, field: "coverId" | "seoImageId", id: string | null) => {
     if (!id) return null;
     const asset = await tx.mediaAsset.findUnique({ where: { publicId: id } });
-    if (!asset) throw fieldError("coverId", "Choose an image from the library.");
+    if (!asset) throw fieldError(field, "Choose an image from the library.");
     return asset.id;
   };
 
@@ -128,13 +159,16 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
       path: "/v1/admin/pages",
       summary: "List pages, policies and articles",
       access: read,
-      query: z.object({ ...pageQuery, kind: z.enum(PageKind).optional(), archived: z.enum(["true", "false"]).default("false") }),
+      query: z.object({ ...pageQuery, kind: z.enum(PageKind).optional(), archived: z.enum(["true", "false"]).default("false"), status: status.exclude(["ARCHIVED"]).optional() }),
       responses: { 200: { description: "Pages, latest change first", schema: listOf(summaryView) } },
       async handler({ query }) {
-        const { q, page, pageSize, kind, archived } = query;
+        const { q, page, pageSize, kind, archived, status: state } = query;
         const where: Prisma.PageWhereInput = {
           archivedAt: archived === "true" ? { not: null } : null,
           ...(kind && { kind }),
+          ...(state === "SCHEDULED" && { scheduledAt: { not: null } }),
+          ...(state === "PUBLISHED" && { scheduledAt: null, publishedVersionId: { not: null } }),
+          ...(state === "DRAFT" && { scheduledAt: null, publishedVersionId: null }),
           ...(q && { OR: [{ slug: { contains: q } }, { versions: { some: { title: { contains: q } } } }] }),
         };
         const [rows, total] = await Promise.all([
@@ -173,15 +207,16 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
       path: "/v1/admin/pages/{id}",
       summary: "Save a new version. Visitors see no change until it is published.",
       access: update,
+      jsonLimit: "1mb",
       params: idParams,
       body: contentInput.extend({ /** The version that was edited. */ basedOn: versionNumber }),
       responses: { 200: { description: "Saved as a draft", schema: detailView } },
-      handler: ({ staff, params: { id }, body: { basedOn, coverId, ...body }, meta }) =>
+      handler: ({ staff, params: { id }, body: { basedOn, coverId, seoImageId, ...body }, meta }) =>
         change({ staff, meta, id, action: "page.saved" }, async (tx, page) => {
           const latest = page.versions[0]!.number;
           if (basedOn !== latest) throw new AppError("CONFLICT", STALE);
           await assertBlockReferences(tx, body.blocks);
-          await tx.pageVersion.create({ data: { ...body, coverId: await cover(tx, coverId), pageId: page.id, number: latest + 1, staffId: staff.id } });
+          await tx.pageVersion.create({ data: { ...body, coverId: await imageKey(tx, "coverId", coverId), seoImageId: await imageKey(tx, "seoImageId", seoImageId), pageId: page.id, number: latest + 1, staffId: staff.id } });
           await tx.page.update({ where: { id: page.id }, data: { updatedAt: new Date() } });
           return { version: latest + 1 };
         }),
@@ -196,9 +231,9 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
       responses: { 200: { description: "Saved as a draft", schema: detailView } },
       handler: ({ staff, params: { id }, body, meta }) =>
         change({ staff, meta, id, action: "page.version_restored" }, async (tx, page) => {
-          const { title, excerpt, seoTitle, seoDescription, coverId, blocks } = await findVersion(tx, page, body.number);
+          const earlier = await findVersion(tx, page, body.number);
           const number = page.versions[0]!.number + 1;
-          await tx.pageVersion.create({ data: { title, excerpt, seoTitle, seoDescription, coverId, blocks: blocks as Prisma.InputJsonArray, pageId: page.id, number, staffId: staff.id } });
+          await tx.pageVersion.create({ data: { ...copyOf(earlier), pageId: page.id, number, staffId: staff.id } });
           await tx.page.update({ where: { id: page.id }, data: { updatedAt: new Date() } });
           return { from: body.number, version: number };
         }),
@@ -217,7 +252,7 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
           assertPublishable(version);
           await tx.page.update({
             where: { id: page.id },
-            data: { publishedVersionId: version.id, publishedAt: page.publishedVersionId ? page.publishedAt : new Date(), scheduledVersionId: null, scheduledAt: null },
+            data: { publishedVersionId: version.id, publishedAt: page.publishedAt ?? new Date(), scheduledVersionId: null, scheduledAt: null },
           });
           return { version: { from: page.publishedVersion?.number ?? null, to: body.number } };
         }),
@@ -292,6 +327,72 @@ export function pageRoutes({ db, keys, config }: Services): RouteDefinition[] {
           if (archived && (page.publishedVersionId || page.scheduledAt)) throw new AppError("CONFLICT", "Unpublish this page and cancel its schedule first.");
           await tx.page.update({ where: { id: page.id }, data: { archivedAt: archived ? new Date() : null } });
         }),
+    }),
+    defineRoute({
+      method: "put",
+      path: "/v1/admin/pages/{id}/article-date",
+      summary: "Change the date an article shows, which also decides its place in the list",
+      access: publish,
+      params: idParams,
+      body: z.object({ date: dateTime }),
+      responses: { 200: { description: "Saved", schema: detailView } },
+      handler: ({ staff, params: { id }, body, meta }) =>
+        change({ staff, meta, id, action: "page.date_changed" }, async (tx, page) => {
+          if (page.kind !== "ARTICLE") throw new AppError("CONFLICT", "Only articles show a date.");
+          const date = new Date(body.date);
+          if (date > new Date()) throw fieldError("date", "Choose a time that has passed. To publish later, use a schedule.");
+          await tx.page.update({ where: { id: page.id }, data: { publishedAt: date } });
+          return { date: { from: page.publishedAt?.toISOString() ?? null, to: body.date } };
+        }),
+    }),
+    defineRoute({
+      method: "post",
+      path: "/v1/admin/pages/{id}/duplicate",
+      summary: "Start a new draft with the content of this page",
+      access: { kind: "staff", permission: "cms:create" },
+      params: idParams,
+      responses: { 201: { description: "The new draft", schema: detailView } },
+      handler: ({ staff, params: { id }, meta }) =>
+        busyTransaction(db, async (tx) => {
+          const page = await load(tx, id);
+          const start = page.slug.slice(0, 145).replace(/-$/, "");
+          const taken = new Set((await tx.page.findMany({ where: { slug: { startsWith: `${start}-copy` } }, select: { slug: true } })).map((row) => row.slug));
+          const free = Array.from({ length: taken.size + 1 }, (_, index) => `${start}-copy${index ? `-${index + 1}` : ""}`).find((address) => !taken.has(address))!;
+          const latest = copyOf(page.versions[0]!);
+          const copy = await tx.page.create({
+            data: {
+              // There is one home page, and each policy has a fixed purpose.
+              kind: page.kind === "ARTICLE" ? "ARTICLE" : "PAGE",
+              slug: free,
+              versions: { create: { ...latest, title: `Copy of ${latest.title}`.slice(0, 200), canonical: null, number: 1, staffId: staff.id } },
+            },
+          });
+          await writeAudit(tx, meta, { actor: staffActor(staff), action: "page.created", entity: { type: "page", id: copy.publicId }, changes: { kind: copy.kind, slug: free, copiedFrom: id } });
+          return detail(tx, copy.publicId);
+        }),
+    }),
+    defineRoute({
+      method: "put",
+      path: "/v1/admin/pages/{id}/draft-preview",
+      summary: "Show what is being written, without saving it",
+      access: update,
+      jsonLimit: "1mb",
+      params: idParams,
+      body: z.object({ title: z.string().max(200), excerpt: z.string().max(400).nullable(), coverId: publicId.nullable(), blocks: z.array(z.unknown()).max(MOST_BLOCKS) }),
+      responses: {
+        200: {
+          description: "The address of the preview. It stays the same while one person works on one page.",
+          schema: z.object({ url: z.string(), /** Places of sections that are not complete yet, counted from 0. The preview leaves them out. */ incomplete: z.array(z.number()) }).openapi("DraftPreview"),
+        },
+      },
+      async handler({ staff, params: { id }, body }) {
+        const page = found(await db.page.findUnique({ where: { publicId: id }, select: { publicId: true } }), "page");
+        const { blocks, incomplete } = usableBlocks(body.blocks);
+        const name = keys.sign("page-draft", `${page.publicId}:${staff.id}`);
+        const draft: Draft = { ...body, page: page.publicId, blocks };
+        await drafts.put(draftKey(name), JSON.stringify(draft), DRAFT_SECONDS);
+        return { url: `${config.storefrontOrigin}/preview?draft=${name}`, incomplete };
+      },
     }),
     defineRoute({
       method: "post",

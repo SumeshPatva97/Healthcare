@@ -10,6 +10,7 @@ import { receiveLead } from "../leads/leads.js";
 import { imageView, showImage } from "../media/routes.js";
 import { policyVersion } from "../privacy/consents.js";
 import { readSetting } from "../settings/settings.js";
+import { draftKey, showDraft, type Draft } from "./drafts.js";
 import { contentView, pagePath, previewQuery, showContent } from "./pages.js";
 import { bannerView, faqView, liveNow, loadMenu, menuItems, popupView, showBanner, showFaq, showPopup } from "./site-routes.js";
 
@@ -70,7 +71,7 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       params: z.object({ slug }),
       responses: { 200: { description: "The page", schema: contentView } },
       async handler({ params }) {
-        const page = await db.page.findFirst({ where: { slug: params.slug, ...published }, include: { publishedVersion: { include: { cover: true } } } });
+        const page = await db.page.findFirst({ where: { slug: params.slug, ...published }, include: { publishedVersion: { include: { cover: true, seoImage: true } } } });
         return showContent(db, found(page, "page"), found(page?.publishedVersion, "page"));
       },
     }),
@@ -84,8 +85,21 @@ export function contentRoutes(services: Services): RouteDefinition[] {
       async handler({ query }) {
         const { page: id, version: number, expires, signature } = query;
         if (expires < Date.now() || !safeEqual(signature, keys.sign("page-preview", `${id}:${number}:${expires}`))) throw new AppError("NOT_FOUND", "This preview link has expired. Create a new one.");
-        const version = found(await db.pageVersion.findFirst({ where: { number, page: { publicId: id } }, include: { page: true, cover: true } }), "page");
+        const version = found(await db.pageVersion.findFirst({ where: { number, page: { publicId: id } }, include: { page: true, cover: true, seoImage: true } }), "page");
         return showContent(db, version.page, version);
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/v1/store/content/draft-preview",
+      summary: "What someone is writing at this moment, for the live preview in the admin panel",
+      access: open,
+      query: z.object({ draft: z.string().length(64) }),
+      responses: { 200: { description: "The page as it would look", schema: contentView } },
+      async handler({ query }) {
+        const kept = await services.drafts.get(draftKey(query.draft));
+        if (!kept) throw new AppError("NOT_FOUND", "This preview has ended. Open the page in the admin panel again.");
+        return showDraft(db, JSON.parse(kept) as Draft);
       },
     }),
     defineRoute({

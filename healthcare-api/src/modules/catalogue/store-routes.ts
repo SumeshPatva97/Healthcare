@@ -10,7 +10,7 @@ import { imageView, showImage } from "../media/routes.js";
 import { loadPrices, type Buyer, type VariantPrice } from "../pricing/prices.js";
 import { loadRatings } from "../reviews/ratings.js";
 import { sellableUnits } from "../stock/stock.js";
-import { countChoices, findMatches, findProducts, loadBuyerLists, type ProductSearch } from "./store-search.js";
+import { countChoices, findMatches, findNext, findProducts, loadBuyerLists, type ProductSearch } from "./store-search.js";
 
 export { searchTerms } from "./store-search.js";
 
@@ -57,9 +57,11 @@ const productView = z
         attributes: z.array(z.object({ name: z.string(), value: z.string() })),
       }),
     ),
+    /** The one after it in its categories, newest first. */
+    next: z.object({ name: z.string(), slug: z.string() }).nullable(),
   })
   .openapi("StoreProduct");
-const categoryView = z.object({ id: publicId, name: z.string(), slug: z.string(), parentId: publicId.nullable() }).openapi("StoreCategory");
+const categoryView = z.object({ id: publicId, name: z.string(), slug: z.string(), description: text, parentId: publicId.nullable() }).openapi("StoreCategory");
 
 const choice = z.object({ value: z.string(), name: z.string(), count: z.number() });
 const filtersView = z
@@ -111,7 +113,7 @@ export async function loadCards(tx: Transaction, buyer: Buyer, ids: bigint[]) {
   });
 }
 
-export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
+export function storeCatalogueRoutes({ db, config }: Services): RouteDefinition[] {
   const access = { kind: "visitor" } as const;
 
   /** A category with everything below it. */
@@ -147,7 +149,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
       responses: { 200: { description: "In the order they are shown", schema: z.object({ data: z.array(categoryView) }) } },
       async handler() {
         const rows = await db.category.findMany({ where: { archivedAt: null }, include: { parent: { select: { publicId: true } } }, orderBy: [{ position: "asc" }, { name: "asc" }] });
-        return { data: rows.map((row) => ({ id: row.publicId, name: row.name, slug: row.slug, parentId: row.parent?.publicId ?? null })) };
+        return { data: rows.map((row) => ({ id: row.publicId, name: row.name, slug: row.slug, description: row.description, parentId: row.parent?.publicId ?? null })) };
       },
     }),
     defineRoute({
@@ -205,7 +207,8 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
           "product",
         );
         const variantIds = row.variants.map(({ id }) => id);
-        const [prices, units, ratings] = await Promise.all([loadPrices(db, buyerOf(customer), variantIds), sellableUnits(db, variantIds), loadRatings(db, [row.id])]);
+        const buyer = buyerOf(customer);
+        const [prices, units, ratings, next] = await Promise.all([loadPrices(db, buyer, variantIds), sellableUnits(db, variantIds), loadRatings(db, [row.id]), loadBuyerLists(db, buyer).then((lists) => findNext(db, lists, row))]);
         const variants = row.variants.flatMap((variant) => {
           const price = prices.get(variant.id);
           if (!price) return [];
@@ -217,7 +220,7 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
         found(variants[0], "product");
         return {
           ...row, id: row.publicId, classification: row.regulatoryClass, categories: row.categories.map(({ category }) => category),
-          images: row.media.map(({ asset }) => showImage(asset)), details: row.compliance, rating: ratings.get(row.id) ?? null, variants,
+          images: row.media.map(({ asset }) => showImage(asset)), details: row.compliance, rating: ratings.get(row.id) ?? null, variants, next,
         };
       },
     }),
@@ -233,10 +236,12 @@ export function storeCatalogueRoutes({ db }: Services): RouteDefinition[] {
           // One sitemap file holds at most 50,000 addresses.
           db.product.findMany({ where: { status: "PUBLISHED", variants: { some: { archivedAt: null, prices: { some: { priceList: { defaultFor: "RETAIL" } } } } } }, select: { slug: true, updatedAt: true }, orderBy: { id: "desc" }, take: 40_000 }),
           db.category.findMany({ where: { archivedAt: null }, select: { slug: true, updatedAt: true } }),
-          db.page.findMany({ where: { archivedAt: null, publishedVersionId: { not: null } }, select: { kind: true, slug: true, updatedAt: true }, take: 8000 }),
+          // Pages that search engines should skip are left out.
+          db.page.findMany({ where: { archivedAt: null, publishedVersion: { noindex: false } }, select: { kind: true, slug: true, updatedAt: true, publishedVersion: { select: { canonical: true } } }, take: 8000 }),
         ]);
         const rows = [
-          ...pages.map((row) => ({ path: pagePath(row), row })),
+          // So are copies of a page elsewhere.
+          ...pages.map((row) => ({ path: pagePath(row), row })).filter(({ path, row }) => [undefined, null, path, `${config.storefrontOrigin}${path}`].includes(row.publishedVersion?.canonical)),
           ...categories.map((row) => ({ path: `/categories/${row.slug}`, row })),
           ...products.map((row) => ({ path: `/products/${row.slug}`, row })),
         ];

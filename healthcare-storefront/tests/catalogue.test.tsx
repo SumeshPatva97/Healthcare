@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Filters } from "@/components/catalogue/filters";
 import { Gallery } from "@/components/catalogue/gallery";
-import { categoryTrail, chooseVariant, countryName, listingHref, pageNumbers, readListing, type Category, type Product, type Variant } from "@/lib/catalogue";
+import { categoryTabs, categoryTrail, chooseVariant, countryName, listingHref, pageNumbers, readListing, type Category, type Product, type Variant } from "@/lib/catalogue";
 import { shared } from "@/lib/catalogue-public";
-import { listingMetadata, productData } from "@/lib/catalogue-seo";
+import { listingMetadata, productData, shorten } from "@/lib/catalogue-seo";
 
 vi.mock("server-only", () => ({}));
 
@@ -75,19 +75,46 @@ describe("products", () => {
   });
 
   it("finds the way up from a category, and names countries", () => {
-    const row = (id: string, parentId: string | null): Category => ({ id, slug: id, name: id, parentId });
+    const row = (id: string, parentId: string | null): Category => ({ id, slug: id, name: id, description: null, parentId });
     expect(categoryTrail([row("a", null), row("b", "a"), row("c", "b")], "c").map(({ slug }) => slug)).toEqual(["a", "b", "c"]);
     expect(categoryTrail([row("a", "b"), row("b", "a")], "a")).toHaveLength(2);
     expect(categoryTrail([], "x")).toEqual([]);
     expect([countryName("DE"), countryName("?")]).toEqual(["Germany", "?"]);
   });
 
+  it("offers the categories below this one as tabs, or else those beside it", () => {
+    const row = (id: string, parentId: string | null): Category => ({ id, slug: id, name: id, description: null, parentId });
+    const all = [row("a", null), row("b", null), row("a1", "a"), row("a2", "a")];
+    const tabs = (id?: string) => {
+      const { all: first, items } = categoryTabs(all, all.find((item) => item.id === id));
+      return [first, ...items.map(({ slug }) => slug)];
+    };
+    expect(tabs()).toEqual(["/products", "a", "b"]);
+    expect(tabs("a")).toEqual(["/categories/a", "a1", "a2"]);
+    expect(tabs("a2")).toEqual(["/categories/a", "a1", "a2"]);
+    expect(tabs("b")).toEqual(["/products", "a", "b"]);
+  });
+
+  it("makes one short line of a text for search engines", () => {
+    expect([shorten(" One\n\n two "), shorten(""), shorten(null), shorten("x".repeat(300))?.length]).toEqual(["One two", undefined, undefined, 160]);
+  });
+
+  it("goes round the pictures with the arrows", async () => {
+    const image = (id: string) => ({ id, url: `https://media.test/${id}`, alt: `Picture ${id}`, width: 10, height: 10 });
+    const { rerender } = render(<Gallery images={[image("a"), image("b"), image("c")]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Previous picture" }));
+    expect(screen.getByRole("img", { name: "Picture c" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next picture" }));
+    expect(screen.getByRole("img", { name: "Picture a" })).toBeInTheDocument();
+    rerender(<Gallery images={[image("a")]} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("changes the picture with the keyboard", async () => {
     const image = (id: string) => ({ id, url: `https://media.test/${id}`, alt: `Picture ${id}`, width: 10, height: 10 });
     render(<Gallery images={[image("a"), image("b")]} />);
     expect(screen.getByRole("img", { name: "Picture a" })).toHaveAttribute("fetchpriority", "high");
-    await userEvent.tab();
-    await userEvent.tab();
+    for (let times = 0; times < 4; times++) await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("img", { name: "Picture b" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show picture 2 of 2" })).toHaveAttribute("aria-current", "true");

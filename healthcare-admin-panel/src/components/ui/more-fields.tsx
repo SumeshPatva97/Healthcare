@@ -1,4 +1,4 @@
-import { useId, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useId, type ComponentProps, type SelectHTMLAttributes } from "react";
 
 type Common = { label: string; hint?: string; error?: string };
 const box = (error?: string) => `w-full rounded-xl border bg-surface px-3 text-ink ${error ? "border-danger" : "border-control"}`;
@@ -34,7 +34,7 @@ export function SelectField({ label, hint, error, required, options, ...props }:
   );
 }
 
-type TextAreaFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id"> & Common;
+type TextAreaFieldProps = Omit<ComponentProps<"textarea">, "id"> & Common;
 
 export function TextAreaField({ label, hint, error, required, rows = 3, ...props }: TextAreaFieldProps) {
   const id = useId();

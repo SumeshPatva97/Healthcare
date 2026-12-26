@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BlockEditor } from "@/components/block-editor";
 import { ActionForm } from "@/components/ui/action-form";
 import { RowsField } from "@/components/ui/rows-field";
 import { jsonFrom, timeFrom, toPaise, type FormState } from "@/lib/api/form";
@@ -57,29 +56,5 @@ describe("RowsField", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(sent).toEqual([{ name: "third" }, { name: "second" }]);
-  });
-});
-
-describe("BlockEditor", () => {
-  const empty = { images: [], products: [], categories: [] };
-
-  it("adds, moves and sends sections, with an error beside its box", async () => {
-    let sent: unknown;
-    const action = async (_state: FormState, data: FormData): Promise<FormState> => {
-      sent = jsonFrom(data, "blocks");
-      return { message: "Check this.", fields: { "blocks.0.items.1": "Check the link." } };
-    };
-    render(
-      <ActionForm action={action} submitLabel="Save" keepValues>
-        <BlockEditor blocks={[{ type: "heading", text: "Hello", level: 2 }]} {...empty} />
-      </ActionForm>,
-    );
-    await userEvent.selectOptions(screen.getByLabelText("New section"), "list");
-    await userEvent.click(screen.getByRole("button", { name: "Add section" }));
-    await userEvent.type(screen.getByLabelText("One item on each line"), "One\n\nTwo\n");
-    await userEvent.click(screen.getByRole("button", { name: "Move section 2 up" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Check the link.")).toBeInTheDocument();
-    expect(sent).toEqual([{ type: "list", items: ["One", "Two"], numbered: false }, { type: "heading", text: "Hello", level: 2 }]);
   });
 });

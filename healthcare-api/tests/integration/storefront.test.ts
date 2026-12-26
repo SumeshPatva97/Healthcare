@@ -202,6 +202,31 @@ describe("what is not on sale", () => {
     for (const product of hidden) expect(paths).not.toContain(`/products/${product.slug}`);
   });
 
+  it("leads from one product to the next in its category, and only to what this buyer can buy", async () => {
+    const category = await db.category.create({ data: { name: "Row", slug: `row-${randomUUID()}` } });
+    const at = (minutes: number) => new Date(Date.UTC(2026, 0, 1, 0, minutes));
+    const add = async (minutes: number, options: Parameters<typeof h.createProduct>[0] = {}) => {
+      const product = await h.createProduct({ status: "PUBLISHED", ...options });
+      await db.product.update({ where: { id: product.id }, data: { publishedAt: at(minutes), categories: { create: { categoryId: category.id } } } });
+      return product;
+    };
+    const last = await add(1);
+    const sameTime = [await add(2), await add(2)];
+    await add(3, { status: "DRAFT" });
+    const businessOnly = await add(4, { retailPaise: null });
+    await setPrice(lists.WHOLESALE!, businessOnly.variant.id, 41_23);
+    const first = await add(5);
+    const elsewhere = await h.createProduct({ status: "PUBLISHED" });
+
+    const next = async (client: Client, slug: string) => (await client.get(`/v1/store/products/${slug}`)).body.next;
+    const walked = [];
+    for (let slug: string | undefined = first.slug; slug; slug = (await next(guest, slug))?.slug) walked.push(slug);
+    expect(walked).toEqual([first.slug, sameTime[1]!.slug, sameTime[0]!.slug, last.slug]);
+    expect(await next(guest, elsewhere.slug)).toBeNull();
+    const approved = await h.createOrganisation({ status: "APPROVED" });
+    expect(await next(approved.owner.client, first.slug)).toEqual({ name: businessOnly.name, slug: businessOnly.slug });
+  });
+
   it("keeps unpublished pages and archived categories out of the sitemap", async () => {
     const mark = randomUUID();
     await db.category.create({ data: { name: "Old", slug: `old-${mark}`, archivedAt: new Date() } });

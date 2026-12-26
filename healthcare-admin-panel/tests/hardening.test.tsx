@@ -99,7 +99,7 @@ it("keeps a manager who is no longer in the list of choices", async () => {
 });
 
 describe("catalogue setup", () => {
-  const category = { slug: "x", position: 0, minShelfPercent: null, minShelfDays: null, productCount: 0 };
+  const category = { slug: "x", description: null, position: 0, minShelfPercent: null, minShelfDays: null, productCount: 0 };
   beforeEach(() => {
     session.permissions = ["products:read", "products:update"];
     answers({
@@ -122,12 +122,14 @@ describe("website content", () => {
   it("keeps what a page already uses, even when it is not in the lists of choices", async () => {
     session.permissions = ["cms:read", "cms:update", "products:read"];
     const latest = {
-      number: 1, title: "Home", excerpt: null, seoTitle: null, seoDescription: null, cover: null,
+      number: 1, title: "Home", excerpt: null, seoTitle: null, seoDescription: null, seoImage: null, canonical: null, noindex: false, schemaMarkup: null, cover: null,
       blocks: [{ type: "image", imageId: "old", caption: null, image: picture("old") }, { type: "products", title: null, productIds: ["p1", "p200"] }, { type: "categories", title: null, categoryIds: ["c9"] }],
     };
-    answers({ "pages/{id}": { id: "1", kind: "PAGE", slug: "x", path: "/x", status: "DRAFT", publishedNumber: null, scheduledAt: null, scheduledNumber: null, latest, versions: [] }, products: { data: [{ id: "p1", name: "Whey" }] } });
+    answers({ "pages/{id}": { id: "1", kind: "PAGE", slug: "x", path: "/x", status: "DRAFT", publishedNumber: null, scheduledAt: null, scheduledNumber: null, articleDate: null, latest, versions: [] }, products: { data: [{ id: "p1", name: "Whey" }] } });
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     render(await EditPage(at("1")));
-    expect(screen.getByLabelText("Image")).toHaveValue("old");
+    expect(JSON.parse(sent("blocks")[0]!)[0]).toMatchObject({ imageId: "old" });
+    expect(screen.getByRole("img", { name: "Picture old" })).toBeInTheDocument();
     expect(screen.getByLabelText("Products")).toHaveValue(["p1", "p200"]);
     expect(screen.getByLabelText("Categories")).toHaveValue(["c9"]);
   });

@@ -116,6 +116,19 @@ describe("publishing", () => {
 });
 
 describe("store catalogue", () => {
+  it("shows the text of a category, which stays when a change leaves it out", async () => {
+    const { category } = await h.createProduct();
+    const path = `/v1/admin/categories/${category.publicId}`;
+    const input = { name: category.name, slug: category.slug, parentId: null, position: 0, minShelfPercent: null, minShelfDays: null };
+    const inStore = async () => (await h.client("customer").get("/v1/store/categories")).body.data.find(({ slug }: { slug: string }) => slug === category.slug).description;
+    expect(await inStore()).toBeNull();
+    expect((await admin.client.patch(path, { ...input, description: " About it.\n\nMore. " })).body.description).toBe("About it.\n\nMore.");
+    expect((await admin.client.patch(path, input)).status).toBe(200);
+    expect(await inStore()).toBe("About it.\n\nMore.");
+    expect((await admin.client.patch(path, { ...input, description: "x".repeat(2001) })).status).toBe(400);
+    expect((await admin.client.patch(path, { ...input, description: "" })).body.description).toBeNull();
+  });
+
   it("finds products by part of a word, by brand, and by a parent category", async () => {
     const product = await h.createProduct({ status: "PUBLISHED" });
     await db.product.update({ where: { id: product.id }, data: { searchKeywords: "ashwagandha stress" } });

@@ -61,6 +61,8 @@ type RouteBase = {
   remember?: true;
   /** Accepts a file as the raw request body, up to this size. */
   rawBodyLimit?: string;
+  /** For the few routes that take more than the usual 100 kB of JSON, such as a long article. */
+  jsonLimit?: "1mb";
   /** `schema` also filters the response, so a field that is not declared never leaves the API. */
   responses: Record<number, { description: string; schema?: ZodType }>;
 };
@@ -169,7 +171,7 @@ export function buildRouter(routes: RouteDefinition[], guard: Guard = closedGuar
 
     const { access } = route;
     const rawLimit = access.kind === "signature" ? "1mb" : route.rawBodyLimit;
-    const readBody = rawLimit ? express.raw({ type: () => true, limit: rawLimit }) : json;
+    const readBody = rawLimit ? express.raw({ type: () => true, limit: rawLimit }) : route.jsonLimit ? express.json({ limit: route.jsonLimit }) : json;
     const defaultStatus = Number(Object.keys(route.responses)[0]);
 
     router[route.method](
@@ -237,6 +239,6 @@ export function buildOpenApiDocument(routes: RouteDefinition[]) {
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",
-    info: { title: "Healtheasy API", version: "0.8.0" },
+    info: { title: "Healtheasy API", version: "0.10.0" },
   });
 }

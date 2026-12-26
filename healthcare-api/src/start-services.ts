@@ -11,6 +11,7 @@ import { createLocalMessenger } from "./lib/messenger.js";
 import { createFileStore, createLocalPayments } from "./lib/payments.js";
 import { createRedisRateLimiter } from "./lib/rate-limit.js";
 import { createBackground, type Services } from "./lib/services.js";
+import { createRedisStore } from "./lib/temporary-store.js";
 
 /** Connects everything the API and the worker use. The provider adapters are chosen here and nowhere else. */
 export function startServices(env: Env) {
@@ -30,6 +31,7 @@ export function startServices(env: Env) {
     courier: createLocalCourier(keys),
     payments: createLocalPayments(keys, createFileStore(folder("payments"))),
     rateLimiter: createRedisRateLimiter(redis),
+    drafts: createRedisStore(redis),
     memory: createAnswerMemory({ seconds: 10, most: 500 }),
     background: background.run,
     health: {
