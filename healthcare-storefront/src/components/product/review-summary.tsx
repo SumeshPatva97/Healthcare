@@ -4,7 +4,7 @@ type SummaryProps = { average: number; total: number; spread: { stars: number; c
 
 export function ReviewSummary({ average, total, spread }: SummaryProps) {
   return (
-    <div className="max-w-md space-y-4 rounded-2xl border border-line bg-surface p-5">
+    <div className="max-w-md space-y-4 card p-5">
       <p className="text-lg"><Stars rating={average} /></p>
       <p className="text-muted">From {total} {total === 1 ? "review" : "reviews"}</p>
       <ul className="space-y-2">

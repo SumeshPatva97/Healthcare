@@ -8,9 +8,10 @@ export function contentSecurityPolicy(nonce: string, development: boolean, media
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     // Development tools add styles without the number.
     development ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
-    `img-src 'self' data: ${mediaOrigin}`.trim(),
+    // Pictures inside a 3D model are unpacked in the browser, which gives them a blob: address.
+    `img-src 'self' data: blob: ${mediaOrigin}`.trim(),
     "font-src 'self'",
-    `connect-src 'self'${development ? " ws:" : ""}`,
+    `connect-src 'self' blob:${development ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

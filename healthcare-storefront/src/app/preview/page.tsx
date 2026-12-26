@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { ContentPage } from "@/components/content-blocks";
+import { Home } from "@/components/immersive/home";
 import { LivePreview } from "@/components/live-preview";
 import { api, load } from "@/lib/api/server";
+import { loadHome } from "@/lib/home-data";
 
 export const metadata: Metadata = { title: "Preview", robots: { index: false } };
 
@@ -18,7 +20,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   return (
     <>
       {draft ? <LivePreview adminOrigin={process.env.ADMIN_ORIGIN ?? ""} /> : <p role="status" className="mb-8 rounded-xl border border-control bg-raised p-4 font-semibold">This is a preview. Visitors may not see this version.</p>}
-      <ContentPage page={page} preview />
+      {page.kind === "HOME" ? <Home page={page} data={await loadHome()} preview /> : <ContentPage page={page} preview />}
     </>
   );
 }

@@ -15,7 +15,7 @@ export default async function SecurityPage() {
   const [account, sessions] = await Promise.all([required(api.GET("/v1/store/account")), required(api.GET("/v1/store/account/sessions"))]);
   return (
     <>
-      <h1 className="text-3xl font-extrabold">Security</h1>
+      <h1 className="display text-4xl">Security</h1>
       <Panel title="Two-factor login"><TwoFactor enabled={account.hasTwoFactor} /></Panel>
       <Panel title="Logged-in devices" intro="If you do not recognise one, log it out and change your password.">
         <ul className="divide-y divide-line">

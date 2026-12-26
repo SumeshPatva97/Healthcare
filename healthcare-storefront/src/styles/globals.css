@@ -21,7 +21,51 @@
   --color-bar: var(--bar);
   --color-on-bar: var(--on-bar);
   --color-bar-link: var(--bar-link);
+  --color-gold: var(--gold);
+  --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "Manrope Variable", system-ui, sans-serif;
+}
+
+/* The largest titles. Prices, forms and labels never use it. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+
+/* A solid surface with the edge of glass, but without its cost. For everything people read or fill in. */
+@utility card {
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 7rem) var(--surface);
+}
+
+/* A small line of words above a title. */
+@utility eyebrow {
+  color: var(--gold);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* Lets a section reach both edges of the window while the rest of the page keeps its margins. */
+main:has(> [data-wide]) {
+  max-width: none;
+  padding: 0;
+}
+
+/* Leans towards the mouse, see components/motion/tilt.tsx. */
+@utility tilt {
+  transform: perspective(60rem) rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@utility wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
 }
 
 body {
@@ -41,15 +85,151 @@ html:has([data-notice]) {
   scroll-padding-bottom: 16rem;
 }
 
-/* A soft glow gives the glass header something to refract. It is faint enough not to affect text contrast. */
+/* Comes into place while it is scrolled into view. Without support for this the content simply stands there. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    :root:not([data-motion="off"]) [data-reveal] {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+
+    :root:not([data-motion="off"]) [data-parallax] {
+      animation: parallax linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0.2;
+    transform: translateY(3rem) scale(0.98);
+  }
+}
+
+@keyframes parallax {
+  from {
+    transform: translateY(3.5rem);
+  }
+
+  to {
+    transform: translateY(-3.5rem);
+  }
+}
+
+/* A round button with only an icon. Its name stands beside the icon for screen readers. */
+@utility icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color 0.2s;
+
+  &:hover {
+    border-color: var(--gold);
+  }
+}
+
+.drawer {
+  --away: translateX(100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .beat {
+    animation: beat 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes beat {
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+/* Drawers and dialogs. The closed state is also where the closing movement ends. */
+dialog[data-motion-dialog] {
+  opacity: 0;
+  transform: var(--away, translateY(1.5rem) scale(0.98));
+  transition: opacity 0.28s, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+}
+
+dialog[data-motion-dialog][open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  dialog[data-motion-dialog][open] {
+    opacity: 0;
+    transform: var(--away, translateY(1.5rem) scale(0.98));
+  }
+}
+
+dialog[data-motion-dialog]::backdrop {
+  background: rgb(3 12 8 / 0.62);
+}
+
+html:has(dialog[data-motion-dialog][open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* From one page to the next. The picture of a product moves to its new place. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+}
+
+::view-transition-old(.page) {
+  animation: 0.12s ease-in both page-out;
+}
+
+::view-transition-new(.page) {
+  animation: 0.28s 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) both page-in;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+::view-transition-group(.morph) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* A soft light behind the page gives the glass header something to refract. It is faint enough not to affect text contrast. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-    radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--focus) 10%, transparent), transparent 70%);
+    radial-gradient(60rem 32rem at 85% -8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(48rem 30rem at 5% 5%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 70%);
 }
 
 @media print {
@@ -61,3 +241,4 @@ body::before {
     display: none;
   }
 }
+

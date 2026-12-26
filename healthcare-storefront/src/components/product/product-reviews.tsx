@@ -9,7 +9,7 @@ export async function ProductReviews({ slug }: { slug: string }) {
   const [found, own] = await Promise.all([loadReviews(slug), loadOwnReview(slug)]);
   return (
     <section aria-labelledby="reviews" className="space-y-6">
-      <h2 id="reviews" className="text-2xl font-extrabold tracking-tight">Reviews</h2>
+      <h2 id="reviews" className="display text-3xl sm:text-4xl">Reviews</h2>
       {!found && <p className="text-muted">Reviews cannot be shown right now. Please try again later.</p>}
       {found && found.average === null && <p className="text-muted">There are no reviews yet.</p>}
       {found && found.average !== null && (

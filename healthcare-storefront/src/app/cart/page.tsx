@@ -35,7 +35,7 @@ export default async function CartPage() {
   if (!lines.length) {
     return (
       <div className="space-y-3">
-        <h1 className="text-3xl font-extrabold">Your cart</h1>
+        <h1 className="display text-4xl">Your cart</h1>
         <p className="text-muted">Your cart is empty.</p>
         <p><TextLink href="/products">See all products</TextLink></p>
         <p className="text-muted">Looking for something you ordered? <TextLink href="/orders">Find your order</TextLink></p>
@@ -45,7 +45,7 @@ export default async function CartPage() {
   const missing = missingForFreeDelivery(cart);
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-extrabold">Your cart</h1>
+      <h1 className="display text-4xl">Your cart</h1>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <CartLines lines={lines} taxIncluded={totals.taxIncluded} />
         <Panel title="Summary">

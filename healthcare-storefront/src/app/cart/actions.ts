@@ -3,9 +3,16 @@
 import { change } from "@/lib/api/change";
 import { textFrom, type FormState } from "@/lib/api/form";
 import { api } from "@/lib/api/server";
+import type { Cart } from "@/lib/cart";
+import { loadCart } from "@/lib/cart-data";
 
 const quantityFrom = (form: FormData) => Number(textFrom(form, "quantity"));
 const line = (variantId: string) => ({ params: { path: { variantId } } });
+
+/** The cart for the drawer. Null when it cannot be shown. */
+export async function peekCart(): Promise<Cart | null> {
+  return loadCart().catch(() => null);
+}
 
 export async function addToCart(variantId: string, _state: FormState, form: FormData): Promise<FormState> {
   return change(form, () => api.POST("/v1/store/cart/items", { body: { variantId, quantity: quantityFrom(form) } }), "Added to your cart.");

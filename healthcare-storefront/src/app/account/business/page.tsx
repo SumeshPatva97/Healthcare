@@ -139,7 +139,7 @@ export default async function BusinessPage() {
   const canApply = applications.data.length === 0;
   return (
     <>
-      <h1 className="text-3xl font-extrabold">Business account</h1>
+      <h1 className="display text-4xl">Business account</h1>
       {invitations.data.map((invitation) => (
         <Panel key={invitation.id} title={`${invitation.legalName} has invited you`} intro="Accept to order for them at their business prices. Accept only if you know this business.">
           <div className="flex flex-wrap gap-3">

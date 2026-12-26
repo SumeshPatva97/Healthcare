@@ -43,5 +43,5 @@ describe("SitePopup", () => {
 });
 
 it("allows images only from this website and the media service", () => {
-  expect(contentSecurityPolicy("abc", false, "https://media.example")).toContain("img-src 'self' data: https://media.example;");
+  expect(contentSecurityPolicy("abc", false, "https://media.example")).toContain("img-src 'self' data: blob: https://media.example;");
 });

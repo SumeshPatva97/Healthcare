@@ -1,0 +1,96 @@
+/* Healtheasy store design tokens. Source: docs/design-system/store-tokens.css
+   The store holds a copy. "node scripts/check-design.mjs" fails if the copy differs. */
+
+:root {
+  color-scheme: dark;
+  --bg: #06130e;
+  --surface: #0c2019;
+  --surface-raised: #133026;
+  --border: #264a3b;
+  --border-strong: #6d9581;
+  --text: #f4f0e4;
+  --text-muted: #b4c6ba;
+  --accent: #3fcf9b;
+  --accent-hover: #6fe3b8;
+  --on-accent: #03200f;
+  --accent-text: #7fe3bd;
+  --gold: #dcc08a;
+  --herbal: #aed3a4;
+  --success: #82dba4;
+  --warning: #ecc681;
+  --danger: #ffa49b;
+  --focus: #ecd29a;
+  --bar: #0f2b21;
+  --on-bar: #f4f0e4;
+  --bar-link: #8fe6c5;
+  --glass: rgb(12 32 25 / 0.66);
+  --glass-edge: rgb(244 240 228 / 0.16);
+  --glass-shine: rgb(244 240 228 / 0.08);
+  --shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f4ea;
+  --surface: #fffdf6;
+  --surface-raised: #ece8da;
+  --border: #d9d4c2;
+  --border-strong: #66766c;
+  --text: #10241b;
+  --text-muted: #46594e;
+  --accent: #0f6b4b;
+  --accent-hover: #0b543a;
+  --on-accent: #ffffff;
+  --accent-text: #0c6143;
+  --gold: #7a5a17;
+  --herbal: #35603b;
+  --success: #1b663a;
+  --warning: #754a05;
+  --danger: #a62a1d;
+  --focus: #8a6414;
+  --bar: #12362a;
+  --on-bar: #fffdf6;
+  --bar-link: #93e7c8;
+  --glass: rgb(255 253 246 / 0.74);
+  --glass-edge: rgb(16 36 27 / 0.14);
+  --glass-shine: rgb(255 255 255 / 0.85);
+  --shadow: 0 24px 60px rgb(16 36 27 / 0.14);
+}
+
+/* Glass is for navigation and overlays only. Information sits on solid surfaces. */
+.glass {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass {
+    background: var(--glass);
+    border-color: var(--glass-edge);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    backdrop-filter: none;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

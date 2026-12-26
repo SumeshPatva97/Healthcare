@@ -9,12 +9,12 @@ type PaymentWindowProps = { order: Pick<StoreOrder, "id" | "number" | "totalPais
 
 export function PaymentWindow({ order: { id, number, totalPaise }, accessKey, window }: PaymentWindowProps) {
   const back = orderPath(id, accessKey);
-  const box = "mx-auto max-w-md space-y-5 rounded-2xl border border-line bg-surface p-5 sm:p-7";
+  const box = "mx-auto max-w-md space-y-5 card p-5 sm:p-7";
   // The payment window of the real provider comes with its account.
   if (window?.provider !== "local") {
     return (
       <div className={box}>
-        <h1 className="text-2xl font-extrabold">Online payment is not available right now</h1>
+        <h1 className="display text-4xl">Online payment is not available right now</h1>
         <p>Order {number} is saved and nothing has been paid. Please try again in a few minutes.</p>
         <p><TextLink href={back}>Back to your order</TextLink></p>
       </div>
@@ -22,7 +22,7 @@ export function PaymentWindow({ order: { id, number, totalPaise }, accessKey, wi
   }
   return (
     <div className={box}>
-      <h1 className="text-2xl font-extrabold">Test payment</h1>
+      <h1 className="display text-4xl">Test payment</h1>
       <p className="font-semibold text-warning">No money is taken.</p>
       <p>Order {number}: <strong>{formatPaise(totalPaise)}</strong></p>
       <div className="flex flex-wrap items-end gap-3">

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { cache, Suspense } from "react";
 import { setSaved } from "@/app/account/wishlist/actions";
 import { WishlistForm } from "@/app/account/wishlist/wishlist-form";
@@ -6,7 +7,10 @@ import { api } from "@/lib/api/server";
 type WishlistButtonProps = { productId: string; productName: string };
 
 /** Asked once for each page, however many buttons it has. Saving twice is harmless, so a failure counts as "not saved". */
-const loadSaved = cache(async (): Promise<string[]> => {
+const LOGIN_COOKIE = /^(?:__Host-)?healtheasy_customer$/;
+export const loadSaved = cache(async (): Promise<string[]> => {
+  // Only customers have a wishlist, so nobody else has to wait for an answer.
+  if (!(await cookies()).getAll().some(({ name }) => LOGIN_COOKIE.test(name))) return [];
   try {
     return (await api.GET("/v1/store/wishlist")).data?.data ?? [];
   } catch {

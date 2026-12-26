@@ -39,5 +39,5 @@ function Line({ line, taxIncluded }: { line: CartLine; taxIncluded: boolean }) {
 }
 
 export function CartLines({ lines, taxIncluded }: { lines: CartLine[]; taxIncluded: boolean }) {
-  return <ul className="divide-y divide-line rounded-2xl border border-line bg-surface p-5">{lines.map((line) => <Line key={line.variantId} line={line} taxIncluded={taxIncluded} />)}</ul>;
+  return <ul className="divide-y divide-line card p-5">{lines.map((line) => <Line key={line.variantId} line={line} taxIncluded={taxIncluded} />)}</ul>;
 }

@@ -24,7 +24,7 @@ export function ArticleList({ articles, heading: Heading = "h3" }: { articles: c
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {articles.map((article) => (
-        <li key={article.slug} className="relative space-y-3 rounded-2xl border border-line bg-surface p-5 hover:border-control">
+        <li key={article.slug} className="relative space-y-3 card p-5 hover:border-control">
           {article.cover && <Picture image={article.cover} />}
           <Heading className="font-bold"><Link href={article.path} className="after:absolute after:inset-0 after:rounded-2xl">{article.title}</Link></Heading>
           {article.excerpt && <p className="text-muted">{article.excerpt}</p>}
@@ -58,7 +58,7 @@ async function Categories({ title, categoryIds, preview }: { title: string | nul
     <section className="space-y-5">
       <Title>{title}</Title>
       <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-        {chosen.map(({ id, slug, name }) => <li key={id}><Link href={`/categories/${slug}`} className="flex h-full min-h-20 items-center rounded-2xl border border-line bg-surface p-4 text-lg font-bold break-words hover:border-control">{name}</Link></li>)}
+        {chosen.map(({ id, slug, name }) => <li key={id}><Link href={`/categories/${slug}`} className="flex h-full min-h-20 items-center card p-4 text-lg font-bold break-words hover:border-control">{name}</Link></li>)}
       </ul>
     </section>
   );
@@ -77,7 +77,7 @@ async function Banners() {
   return (
     <ul className="grid gap-5 md:grid-cols-2">
       {banners.map((banner) => (
-        <li key={banner.id} className="space-y-3 rounded-2xl border border-line bg-surface p-5">
+        <li key={banner.id} className="space-y-3 card p-5">
           {banner.image && <Picture image={banner.image} />}
           <h2 className="text-xl font-bold">{banner.title}</h2>
           {banner.text && <p className="text-muted">{banner.text}</p>}
@@ -129,7 +129,7 @@ function BlockView({ block, page, entries, preview }: BlockProps) {
     case "hero":
       return (
         <section className="grid items-center gap-8 py-6 md:grid-cols-2">
-          <div className="space-y-5"><h2 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{block.title}</h2>{block.text && <p className="text-lg text-muted">{block.text}</p>}<ButtonLink {...block} /></div>
+          <div className="space-y-5"><h2 className="display text-5xl text-balance sm:text-6xl">{block.title}</h2>{block.text && <p className="text-lg text-muted">{block.text}</p>}<ButtonLink {...block} /></div>
           {block.image && <Picture image={block.image} priority />}
         </section>
       );
@@ -141,7 +141,7 @@ function BlockView({ block, page, entries, preview }: BlockProps) {
       return <Faqs title={block.title} topic={block.topic} />;
     case "newsletter":
       return (
-        <section className={`space-y-4 rounded-2xl border border-line bg-surface p-5 text-left ${READING}`}>
+        <section className={`space-y-4 card p-5 text-left ${READING}`}>
           <Title>{block.title}</Title>
           {block.text && <p className="text-muted">{block.text}</p>}
           <ActionForm action={signUp} submitLabel="Sign up"><FormField label="Email" name="email" type="email" required autoComplete="email" /><FormCheckbox name="consent" required label="Send me the Healtheasy newsletter. I can stop it at any time." /></ActionForm>
@@ -149,7 +149,7 @@ function BlockView({ block, page, entries, preview }: BlockProps) {
       );
     case "enquiry": {
       const form = (
-        <section className={`relative space-y-4 rounded-2xl border border-line bg-surface p-5 text-left ${READING}`}>
+        <section className={`relative space-y-4 card p-5 text-left ${READING}`}>
           <Title>{block.title}</Title>
           {block.text && <p className="text-muted">{block.text}</p>}
           <EnquiryForm kind={block.kind} />
@@ -166,24 +166,29 @@ function BlockView({ block, page, entries, preview }: BlockProps) {
   }
 }
 
+/** Sections of a page, one below the other. `first` means that nothing stands above them. */
+export function BlockList({ page, blocks = page.blocks, preview, first = false }: { page: PageContent; blocks?: Block[]; preview: boolean; first?: boolean }) {
+  const headings = outline(blocks);
+  const entries = headings.filter((entry) => entry !== null);
+  return blocks.map((block, index) => (
+    <Section key={index} look={block.look} id={headings[index]?.id} first={first && index === 0}>
+      <BlockView block={block} page={page} entries={entries} preview={preview} />
+    </Section>
+  ));
+}
+
 export function ContentPage({ page, preview = false }: { page: PageContent; preview?: boolean }) {
   // A large opening section already shows the title of the home page.
   const showTitle = page.kind !== "HOME" || page.blocks[0]?.type !== "hero";
-  const headings = outline(page.blocks);
-  const entries = headings.filter((entry) => entry !== null);
   return (
     <article>
       {!preview && pageEntries(page).map((entry, index) => <JsonLd key={index} data={entry} />)}
       <header className="space-y-8">
-        <h1 className={showTitle ? "text-3xl font-extrabold tracking-tight text-balance sm:text-5xl" : "sr-only"}>{page.title}</h1>
+        <h1 className={showTitle ? "display text-4xl text-balance sm:text-5xl" : "sr-only"}>{page.title}</h1>
         {page.kind === "ARTICLE" && page.publishedAt && <p className="text-muted">{formatDate(page.publishedAt)}</p>}
         {page.cover && <Picture image={page.cover} priority />}
       </header>
-      {page.blocks.map((block, index) => (
-        <Section key={index} look={block.look} id={headings[index]?.id} first={index === 0 && !showTitle && !page.cover}>
-          <BlockView block={block} page={page} entries={entries} preview={preview} />
-        </Section>
-      ))}
+      <BlockList page={page} preview={preview} first={!showTitle && !page.cover} />
     </article>
   );
 }

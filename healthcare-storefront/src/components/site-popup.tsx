@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import type { components } from "@/lib/api/schema";
+import { buttonClass } from "./ui/button";
 
 const KEY = "healtheasy-popup-closed";
 const CHANGED = "healtheasy-popup";
@@ -42,7 +43,7 @@ export function SitePopup({ popup }: { popup: components["schemas"]["StorePopup"
         <button type="button" onClick={close} aria-label="Close notice" className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-raised"><X aria-hidden className="size-5" /></button>
       </div>
       <p className="whitespace-pre-line">{popup.text}</p>
-      {popup.linkLabel && popup.href && <Link href={popup.href} className="inline-flex min-h-11 items-center rounded-xl bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">{popup.linkLabel}</Link>}
+      {popup.linkLabel && popup.href && <Link href={popup.href} className={buttonClass("primary")}>{popup.linkLabel}</Link>}
     </aside>
   );
 }

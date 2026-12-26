@@ -22,7 +22,7 @@ export default function DesignSystemPage() {
   return (
     <div className="space-y-12">
       <header>
-        <h1 className="text-3xl font-extrabold">Design system</h1>
+        <h1 className="display text-4xl">Design system</h1>
         <p className="mt-2 text-muted">Every product below is an invented sample.</p>
       </header>
       <section aria-labelledby="buttons" className="space-y-4">

@@ -17,7 +17,7 @@ export default async function ProfilePage() {
   if ((await cookies()).has(COME_BACK)) redirect("/account/wishlist/continue");
   return (
     <>
-      <h1 className="text-3xl font-extrabold">Your profile</h1>
+      <h1 className="display text-4xl">Your profile</h1>
       {account.business && <p className="text-muted">You buy for <strong className="text-ink">{account.business.legalName}</strong> at business prices.</p>}
       <Panel title="Details">
         <ActionForm action={saveProfile} submitLabel="Save">

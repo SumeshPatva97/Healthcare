@@ -15,7 +15,7 @@ export default async function AccountComplaintsPage({ searchParams }: PageProps<
   const isLast = page * meta.pageSize >= meta.total;
   return (
     <>
-      <h1 className="text-3xl font-extrabold">Complaints</h1>
+      <h1 className="display text-4xl">Complaints</h1>
       <p><TextLink href="/complaints">Send a new complaint</TextLink></p>
       <Panel title="Your complaints">
         {data.length === 0 && <p className="text-muted">You have not sent any complaints.</p>}

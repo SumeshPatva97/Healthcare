@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTransition, type ReactNode } from "react";
 import { LinkButton } from "@/components/link-button";
 import { Badge } from "@/components/ui/badge";
 import { AVAILABILITY, type ProductCardData } from "@/lib/catalogue";
@@ -7,11 +8,13 @@ import { AddToCart } from "./cart/add-to-cart";
 import { Price } from "./catalogue/price";
 import { ProductImage } from "./catalogue/product-image";
 import { Rating } from "./catalogue/rating";
+import { QuickView } from "./product/quick-view";
+import { WishlistHeart } from "./product/wishlist-heart";
 
 /** `priority` loads the picture at once. `heading` keeps the heading order right when no title comes before the cards. */
-type ProductCardProps = { product: ProductCardData; priority?: boolean; heading?: "h2" | "h3" };
+type ProductCardProps = { product: ProductCardData; priority?: boolean; heading?: "h2" | "h3"; /** Small buttons on the picture. */ tools?: ReactNode; /** Lets the picture move to its place on the product page. Only where a product appears once. */ morph?: boolean };
 
-export function ProductCard({ product, priority, heading: Heading = "h3" }: ProductCardProps) {
+export function ProductCard({ product, priority, heading: Heading = "h3", tools, morph = false }: ProductCardProps) {
   const { name, slug, brand, herbal, summary, image, netQuantity, variantCount, variantId, from, availability, rating } = product;
   const { label, tone } = AVAILABILITY[availability];
   // A business price has no GST in it, so it is not compared with the MRP.
@@ -19,16 +22,19 @@ export function ProductCard({ product, priority, heading: Heading = "h3" }: Prod
   const href = `/products/${slug}`;
   const mustChoose = variantCount > 1 && availability !== "OUT_OF_STOCK";
   return (
-    <article className="relative flex h-full flex-col rounded-xl border border-line bg-surface p-3 text-center transition-colors hover:border-control sm:p-6">
+    <article className="relative flex h-full flex-col card p-3 text-center transition-colors hover:border-control sm:p-6">
       <div className="relative mb-4 aspect-square overflow-hidden rounded-lg bg-raised">
         {/* The name is right below, so the picture is decoration here. */}
-        {image && <ProductImage image={image} alt="" priority={priority} />}
+        {image && (morph
+          ? <ViewTransition name={`product-${product.id}`} share="morph" default="none"><ProductImage image={image} alt="" priority={priority} /></ViewTransition>
+          : <ProductImage image={image} alt="" priority={priority} />)}
         {/* Labels sit on the image area, so names and prices line up across cards. */}
-        <div className="absolute inset-x-2 top-2 flex flex-wrap gap-2">
+        <div className={`absolute top-2 left-2 flex flex-wrap gap-2 ${tools ? "right-14" : "right-2"}`}>
           {saved > 0 && <span className="rounded-md bg-bar px-2 py-0.5 text-sm font-semibold text-on-bar">Save {saved}%</span>}
           {herbal && <Badge tone="herbal">Ayurvedic</Badge>}
           {availability !== "IN_STOCK" && <Badge tone={tone}>{label}</Badge>}
         </div>
+        {tools && <div className="absolute top-2 right-2 z-10 flex flex-col gap-2">{tools}</div>}
       </div>
       <Heading className="line-clamp-2 text-base font-bold break-words text-accent-text sm:text-lg">
         <Link href={href} className="after:absolute after:inset-0 after:rounded-xl">{name}</Link>
@@ -50,10 +56,10 @@ export function ProductCard({ product, priority, heading: Heading = "h3" }: Prod
 }
 
 /** Cards in a grid. The first picture is loaded at once when the grid opens a page. */
-export function ProductGrid({ products, priority = false, heading }: { products: ProductCardData[]; priority?: boolean; heading?: ProductCardProps["heading"] }) {
+export function ProductGrid({ products, priority = false, heading, morph }: { products: ProductCardData[] } & Pick<ProductCardProps, "priority" | "heading" | "morph">) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
-      {products.map((product, index) => <li key={product.id}><ProductCard product={product} priority={priority && index === 0} heading={heading} /></li>)}
+      {products.map((product, index) => <li key={product.id} data-reveal={index > 2 ? "" : undefined}><ProductCard product={product} priority={priority && index === 0} heading={heading} morph={morph} tools={<><WishlistHeart productId={product.id} productName={product.name} /><QuickView slug={product.slug} name={product.name} /></>} /></li>)}
     </ul>
   );
 }
@@ -63,7 +69,7 @@ export function ProductTiles({ products }: { products: ProductCardData[] }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-4">
       {products.map(({ id, slug, name, image, from, variantCount }) => (
-        <li key={id} className="relative flex flex-col rounded-xl border border-line bg-surface p-3 text-center transition-colors hover:border-control sm:p-4">
+        <li key={id} className="relative flex flex-col card p-3 text-center transition-colors hover:border-control sm:p-4">
           <div className="mb-3 aspect-square overflow-hidden rounded-lg bg-raised">{image && <ProductImage image={image} alt="" />}</div>
           <h3 className="order-last line-clamp-2 font-semibold break-words text-accent-text"><Link href={`/products/${slug}`} className="after:absolute after:inset-0 after:rounded-xl">{name}</Link></h3>
           <p className="text-lg font-bold">{variantCount > 1 && <span className="text-sm font-semibold">From </span>}{formatPaise(from.pricePaise)}{!from.taxIncluded && <span className="text-sm font-normal text-muted"> + GST</span>}</p>

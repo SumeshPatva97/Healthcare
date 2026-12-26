@@ -7,7 +7,7 @@ import type { SiteLayout } from "@/lib/content";
 type Menu = SiteLayout["header"];
 const row = "inline-flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-raised";
 /** Shown until a menu has been written in the admin panel. */
-const FIRST_MENU: Menu = [{ label: "All products", href: "/products", children: [] }];
+const FIRST_MENU: Menu = [["All products", "/products"], ["Brands", "/brands"], ["Articles", "/articles"]].map(([label, href]) => ({ label: label!, href: href!, children: [] }));
 
 /** The second level is not muted: on glass, muted text is too faint while a white picture passes below it. */
 function Items({ menu, className }: { menu: Menu; className: string }) {

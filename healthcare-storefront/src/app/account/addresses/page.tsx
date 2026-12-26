@@ -16,11 +16,11 @@ export default async function AddressesPage() {
   const { data } = await required(api.GET("/v1/store/account/addresses"));
   return (
     <>
-      <h1 className="text-3xl font-extrabold">Your addresses</h1>
+      <h1 className="display text-4xl">Your addresses</h1>
       {data.length === 0 && <p className="text-muted">You have no saved addresses yet.</p>}
       <ul className="space-y-4">
         {data.map((address) => (
-          <li key={address.id} className="space-y-4 rounded-2xl border border-line bg-surface p-5">
+          <li key={address.id} className="space-y-4 card p-5">
             <div>
               <p className="flex flex-wrap items-center gap-2 font-bold">
                 {address.name} {address.isDefault && <Badge>Main address</Badge>}

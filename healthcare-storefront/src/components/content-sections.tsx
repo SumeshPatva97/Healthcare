@@ -7,6 +7,7 @@ import type { PageContent } from "@/lib/content";
 import type { OutlineEntry } from "@/lib/content-outline";
 import { FormattedText } from "./formatted-text";
 import { Picture } from "./picture";
+import { buttonClass } from "./ui/button";
 
 type Block = components["schemas"]["ContentBlock"];
 export type SectionOf<T extends Block["type"]> = Extract<Block, { type: T }>;
@@ -14,14 +15,14 @@ export type SectionOf<T extends Block["type"]> = Extract<Block, { type: T }>;
 /** Lines of a comfortable length. A section with centred text also centres them. */
 export const READING = "max-w-2xl in-data-[align=center]:mx-auto";
 const LEFT = "text-left";
-const linkButton = "inline-flex min-h-11 items-center rounded-xl bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover";
-const quietButton = "inline-flex min-h-11 items-center rounded-xl border border-control bg-surface px-5 font-semibold hover:bg-raised";
+const linkButton = buttonClass("primary");
+const quietButton = buttonClass("secondary");
 
 export type HeadingLevel = "h2" | "h3";
 /** Cards come one level below the title of their section, if it has one. */
 export const below = (title: string | null): HeadingLevel => (title ? "h3" : "h2");
 
-export const Title = ({ children }: { children: ReactNode }) => children && <h2 className="text-2xl font-extrabold tracking-tight text-balance">{children}</h2>;
+export const Title = ({ children }: { children: ReactNode }) => children && <h2 className="display text-3xl text-balance sm:text-4xl">{children}</h2>;
 export const ButtonLink = ({ linkLabel, href, quiet }: { linkLabel: string | null; href: string | null; quiet?: boolean }) =>
   linkLabel && href && <Link href={href} className={quiet ? quietButton : linkButton}>{linkLabel}</Link>;
 /** An empty line starts a new paragraph. */
@@ -104,7 +105,7 @@ export function CardsSection({ title, columns, items }: SectionOf<"cards">) {
       <Title>{title}</Title>
       <ul className={`grid gap-5 ${COLUMNS[columns]}`}>
         {items.map((card, index) => (
-          <li key={index} className="space-y-3 rounded-2xl border border-line bg-surface p-5">
+          <li key={index} className="space-y-3 card p-5">
             {card.image && <Picture image={card.image} className="mx-auto" />}
             {card.tag && <p className="text-sm font-semibold text-accent-text">{card.tag}</p>}
             <Heading className="text-lg font-bold">{card.title}</Heading>
@@ -123,7 +124,7 @@ export function TableSection({ title, columns, rows, highlight, note }: SectionO
     <section className="space-y-4">
       <Title>{title}</Title>
       {/* A wide table scrolls by itself, also with the arrow keys, instead of widening the page. */}
-      <div role="region" aria-label={title ?? "Table"} tabIndex={0} className="overflow-x-auto rounded-2xl border border-line bg-surface">
+      <div role="region" aria-label={title ?? "Table"} tabIndex={0} className="overflow-x-auto card">
         <table className={`w-full border-collapse ${LEFT}`}>
           <thead>
             <tr className="border-b border-control">{columns.map((name, index) => (name ? <th key={index} scope="col" className={`min-w-32 p-3 align-bottom sm:p-4 ${mark(index)}`}>{name}</th> : <td key={index} className="min-w-32" />))}</tr>
@@ -145,7 +146,7 @@ export function TableSection({ title, columns, rows, highlight, note }: SectionO
 export function ProsConsSection({ title, pros, cons }: SectionOf<"prosCons">) {
   const Heading = below(title);
   const list = (name: string, items: string[], icon: ReactNode) => (
-    <div className="space-y-3 rounded-2xl border border-line bg-surface p-5">
+    <div className="space-y-3 card p-5">
       <Heading className="text-lg font-bold">{name}</Heading>
       <ul className="space-y-3">{items.map((item, index) => <li key={index} className="flex gap-3">{icon}<span className="min-w-0"><FormattedText text={item} /></span></li>)}</ul>
     </div>
@@ -166,7 +167,7 @@ export function QuestionList({ title, items }: { title: string | null; items: { 
     <section className={`space-y-4 ${READING}`}>
       <Title>{title}</Title>
       {items.map(({ question, answer }, index) => (
-        <details key={index} className={`rounded-xl border border-line bg-surface p-4 ${LEFT}`}>
+        <details key={index} className={`card p-4 ${LEFT}`}>
           <summary className="cursor-pointer font-semibold">{question}</summary>
           <div className="mt-3 space-y-3">{answer}</div>
         </details>
@@ -176,7 +177,7 @@ export function QuestionList({ title, items }: { title: string | null; items: { 
 }
 
 export const ActionSection = ({ title, text, linkLabel, href, secondLabel, secondHref }: SectionOf<"action">) => (
-  <section className="space-y-4 rounded-2xl border border-line bg-surface p-6 sm:p-10">
+  <section className="space-y-4 card p-6 sm:p-10">
     <Title>{title}</Title>
     {text && <p className={`text-lg text-muted ${READING}`}>{text}</p>}
     <div className="flex flex-wrap gap-3 in-data-[align=center]:justify-center"><ButtonLink linkLabel={linkLabel} href={href} /><ButtonLink linkLabel={secondLabel} href={secondHref} quiet /></div>
@@ -184,7 +185,7 @@ export const ActionSection = ({ title, text, linkLabel, href, secondLabel, secon
 );
 
 export const AuthorSection = ({ name, role, text, image }: SectionOf<"author">) => (
-  <aside aria-label="About the author" className={`flex flex-wrap items-start gap-4 rounded-2xl border border-line bg-surface p-5 ${LEFT} ${READING}`}>
+  <aside aria-label="About the author" className={`flex flex-wrap items-start gap-4 card p-5 ${LEFT} ${READING}`}>
     {image && <Picture image={image} className="size-20! rounded-full! object-cover" />}
     <div className="min-w-0 flex-1 basis-48 space-y-1"><p className="text-sm text-muted">Written by</p><p className="text-lg font-bold">{name}</p>{role && <p className="text-muted">{role}</p>}{text && <p className="pt-2 whitespace-pre-line"><FormattedText text={text} /></p>}</div>
   </aside>
@@ -193,7 +194,7 @@ export const AuthorSection = ({ name, role, text, image }: SectionOf<"author">) 
 export function ContentsSection({ title, entries }: { title: string | null; entries: OutlineEntry[] }) {
   if (!entries.length) return null;
   return (
-    <nav aria-label={title ?? "On this page"} className={`rounded-2xl border border-line bg-surface p-5 ${LEFT} ${READING}`}>
+    <nav aria-label={title ?? "On this page"} className={`card p-5 ${LEFT} ${READING}`}>
       <p className="font-bold">{title ?? "On this page"}</p>
       <ol className="mt-2">
         {entries.map(({ id, text, level }) => <li key={id} className={level === 3 ? "pl-5" : ""}><a href={`#${id}`} className="inline-block py-1.5 text-accent-text underline">{text}</a></li>)}

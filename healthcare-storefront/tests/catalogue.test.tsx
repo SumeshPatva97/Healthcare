@@ -101,18 +101,18 @@ describe("products", () => {
 
   it("goes round the pictures with the arrows", async () => {
     const image = (id: string) => ({ id, url: `https://media.test/${id}`, alt: `Picture ${id}`, width: 10, height: 10 });
-    const { rerender } = render(<Gallery images={[image("a"), image("b"), image("c")]} />);
+    const { rerender } = render(<Gallery name="Sample" images={[image("a"), image("b"), image("c")]} />);
     await userEvent.click(screen.getByRole("button", { name: "Previous picture" }));
     expect(screen.getByRole("img", { name: "Picture c" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next picture" }));
     expect(screen.getByRole("img", { name: "Picture a" })).toBeInTheDocument();
-    rerender(<Gallery images={[image("a")]} />);
+    rerender(<Gallery name="Sample" images={[image("a")]} />);
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("changes the picture with the keyboard", async () => {
     const image = (id: string) => ({ id, url: `https://media.test/${id}`, alt: `Picture ${id}`, width: 10, height: 10 });
-    render(<Gallery images={[image("a"), image("b")]} />);
+    render(<Gallery name="Sample" images={[image("a"), image("b")]} />);
     expect(screen.getByRole("img", { name: "Picture a" })).toHaveAttribute("fetchpriority", "high");
     for (let times = 0; times < 4; times++) await userEvent.tab();
     await userEvent.keyboard("{Enter}");

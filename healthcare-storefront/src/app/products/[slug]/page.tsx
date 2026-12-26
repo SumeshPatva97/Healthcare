@@ -23,6 +23,7 @@ import { AVAILABILITY, categoryTrail, chooseVariant } from "@/lib/catalogue";
 import { loadCategories } from "@/lib/catalogue-public";
 import { productData, shorten, siteUrl } from "@/lib/catalogue-seo";
 import { leaveFor } from "@/lib/content";
+import { findModel } from "@/lib/product-model";
 
 /** Kept for this one page view only, because the price depends on who is asking. */
 const findProduct = cache(async (slug: string) => {
@@ -61,7 +62,8 @@ async function Related({ category, exclude }: { category: string; exclude: strin
 const SHORT_TEXT = 900;
 
 export default async function ProductPage({ params, searchParams }: PageProps<"/products/[slug]">) {
-  const [product, categories, query] = await Promise.all([findProduct((await params).slug), loadCategories(), searchParams]);
+  const { slug: address } = await params;
+  const [product, categories, query, model] = await Promise.all([findProduct(address), loadCategories(), searchParams, findModel(address)]);
   const variant = chooseVariant(product.variants, query.variant);
   if (!variant) return leaveFor(`/products/${product.slug}`);
   const { id, name, slug, brand, classification, summary, description, rating, images, next } = product;
@@ -74,18 +76,18 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const category = trail.at(-1)?.slug;
   const facts = [
     { name: "Type", value: classification.name, href: `/products?classification=${classification.key}` },
-    { name: "Brand", value: brand.name, href: `/products?brand=${brand.slug}` },
+    { name: "Brand", value: brand.name, href: `/brands/${brand.slug}` },
     { name: "Net quantity", value: variant.netQuantity },
   ];
   return (
     <div className="space-y-10">
       <div className="space-y-6">
         <Breadcrumbs crumbs={crumbs} />
-        <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Gallery images={images} />
+        <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-12">
+          <Gallery images={images} name={name} morph={`product-${id}`} model={model} />
           <div className="divide-y divide-line *:py-5 *:first:pt-0">
             <div className="space-y-4">
-              <h1 className="text-2xl font-extrabold tracking-tight text-balance break-words text-accent-text sm:text-3xl">{name}</h1>
+              <h1 className="display text-4xl text-balance break-words sm:text-6xl">{name}</h1>
               {rating && <p><Rating rating={rating} /></p>}
               <Price price={variant.price} large />
               <p className="flex flex-wrap items-center gap-2"><Badge tone={tone}>{label}</Badge>{classification.herbal && <Badge tone="herbal">Ayurvedic</Badge>}</p>

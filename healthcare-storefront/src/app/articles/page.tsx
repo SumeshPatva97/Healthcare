@@ -22,7 +22,7 @@ export default async function ArticlesPage({ searchParams }: PageProps<"/article
   if (page > last) redirect(hrefFor(last));
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Articles</h1>
+      <h1 className="display text-4xl">Articles</h1>
       {data.data.length ? <ArticleList articles={data.data} heading="h2" /> : <p className="text-muted">There are no articles yet.</p>}
       <PageLinks page={page} last={last} hrefFor={hrefFor} />
     </div>

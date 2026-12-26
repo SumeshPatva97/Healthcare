@@ -1,23 +1,15 @@
 import type { Metadata } from "next";
-import { ContentPage } from "@/components/content-blocks";
+import { Home } from "@/components/immersive/home";
+import { siteUrl } from "@/lib/catalogue-seo";
 import { findPage, pageMetadata } from "@/lib/content";
+import { loadHome } from "@/lib/home-data";
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await findPage("home");
-  return page ? { ...pageMetadata(page), title: { absolute: page.seoTitle ?? "Healtheasy" } } : {};
+  return page ? { ...pageMetadata(page), title: { absolute: page.seoTitle ?? "Healtheasy" } } : { alternates: { canonical: siteUrl("/") } };
 }
 
 export default async function HomePage() {
-  const page = await findPage("home");
-  if (page) return <ContentPage page={page} />;
-  return (
-    <section className="py-12 sm:py-20">
-      <h1 className="max-w-3xl text-4xl font-extrabold tracking-tight text-balance sm:text-6xl">
-        Everyday health, clearly explained.
-      </h1>
-      <p className="mt-6 max-w-xl text-lg text-muted">
-        Nutrition, supplements and Ayurvedic products with their ingredients and details in plain view. The store is being prepared.
-      </p>
-    </section>
-  );
+  const [page, data] = await Promise.all([findPage("home"), loadHome()]);
+  return <Home page={page} data={data} />;
 }

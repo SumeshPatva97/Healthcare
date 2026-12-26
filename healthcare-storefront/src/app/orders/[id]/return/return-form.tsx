@@ -32,7 +32,7 @@ export function ReturnForm({ order, returns, accessKey }: { order: StoreOrder; r
   if (!order.can.return || !items.length) {
     return (
       <div className="space-y-4">
-        <h1 className="text-3xl font-extrabold">Return products</h1>
+        <h1 className="display text-4xl">Return products</h1>
         <p>{order.can.return ? "You have already asked to return everything in this order." : "This order cannot be returned. Returns are possible for a limited number of days after delivery."}</p>
         {back}
       </div>
@@ -41,7 +41,7 @@ export function ReturnForm({ order, returns, accessKey }: { order: StoreOrder; r
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h1 className="text-3xl font-extrabold">Return products</h1>
+        <h1 className="display text-4xl">Return products</h1>
         <p>You can return products that arrived damaged, wrong, defective or expired{order.returnUntil && `, until ${formatDate(order.returnUntil)}`}. We check your request and write to you. Keep the products and their packaging until then.</p>
         {back}
       </div>

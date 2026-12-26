@@ -22,7 +22,7 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
   const form = { preview, idempotencyKey: randomUUID(), contact, addresses, chosen };
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-3xl font-extrabold">{needsQuote ? "Ask for a quote" : "Checkout"}</h1>
+      <h1 className="display text-4xl">{needsQuote ? "Ask for a quote" : "Checkout"}</h1>
       {needsQuote ? <QuoteForm {...form} /> : <CheckoutForm {...form} />}
     </div>
   );

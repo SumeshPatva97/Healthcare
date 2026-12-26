@@ -1,56 +1,60 @@
-/* Healtheasy design tokens. Source: docs/design-system/tokens.css
-   Both apps hold a copy. "node scripts/check-design.mjs" fails if a copy differs. */
+/* Healtheasy store design tokens. Source: docs/design-system/store-tokens.css
+   The store holds a copy. "node scripts/check-design.mjs" fails if the copy differs. */
 
 :root {
   color-scheme: dark;
-  --bg: #070d1a;
-  --surface: #0e1729;
-  --surface-raised: #15213a;
-  --border: #2a3a58;
-  --border-strong: #6a7fa5;
-  --text: #eaf0fa;
-  --text-muted: #a6b4cc;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --on-accent: #04211d;
-  --accent-text: #5eead4;
-  --herbal: #8fd6a2;
-  --success: #6fd69b;
-  --warning: #f5c26b;
-  --danger: #ff9a9a;
-  --focus: #7dd3fc;
-  --bar: #1c2b49;
-  --on-bar: #eaf0fa;
-  --bar-link: #5eead4;
-  --glass: rgb(14 23 41 / 0.72);
-  --glass-edge: rgb(234 240 250 / 0.14);
-  --shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+  --bg: #06130e;
+  --surface: #0c2019;
+  --surface-raised: #133026;
+  --border: #264a3b;
+  --border-strong: #6d9581;
+  --text: #f4f0e4;
+  --text-muted: #b4c6ba;
+  --accent: #3fcf9b;
+  --accent-hover: #6fe3b8;
+  --on-accent: #03200f;
+  --accent-text: #7fe3bd;
+  --gold: #dcc08a;
+  --herbal: #aed3a4;
+  --success: #82dba4;
+  --warning: #ecc681;
+  --danger: #ffa49b;
+  --focus: #ecd29a;
+  --bar: #0f2b21;
+  --on-bar: #f4f0e4;
+  --bar-link: #8fe6c5;
+  --glass: rgb(12 32 25 / 0.66);
+  --glass-edge: rgb(244 240 228 / 0.16);
+  --glass-shine: rgb(244 240 228 / 0.08);
+  --shadow: 0 24px 60px rgb(0 0 0 / 0.45);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --surface-raised: #e9eff7;
-  --border: #d3dcea;
-  --border-strong: #64748f;
-  --text: #0d1a30;
-  --text-muted: #46556f;
-  --accent: #0f766e;
-  --accent-hover: #115e59;
+  --bg: #f7f4ea;
+  --surface: #fffdf6;
+  --surface-raised: #ece8da;
+  --border: #d9d4c2;
+  --border-strong: #66766c;
+  --text: #10241b;
+  --text-muted: #46594e;
+  --accent: #0f6b4b;
+  --accent-hover: #0b543a;
   --on-accent: #ffffff;
-  --accent-text: #0f6b64;
-  --herbal: #2c6440;
-  --success: #1a653b;
-  --warning: #7a4a00;
-  --danger: #ab2015;
-  --focus: #0369a1;
-  --bar: #14233d;
-  --on-bar: #ffffff;
-  --bar-link: #5eead4;
-  --glass: rgb(255 255 255 / 0.78);
-  --glass-edge: rgb(13 26 48 / 0.12);
-  --shadow: 0 16px 40px rgb(13 26 48 / 0.12);
+  --accent-text: #0c6143;
+  --gold: #7a5a17;
+  --herbal: #35603b;
+  --success: #1b663a;
+  --warning: #754a05;
+  --danger: #a62a1d;
+  --focus: #8a6414;
+  --bar: #12362a;
+  --on-bar: #fffdf6;
+  --bar-link: #93e7c8;
+  --glass: rgb(255 253 246 / 0.74);
+  --glass-edge: rgb(16 36 27 / 0.14);
+  --glass-shine: rgb(255 255 255 / 0.85);
+  --shadow: 0 24px 60px rgb(16 36 27 / 0.14);
 }
 
 /* Glass is for navigation and overlays only. Information sits on solid surfaces. */

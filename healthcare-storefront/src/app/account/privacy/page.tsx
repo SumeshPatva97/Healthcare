@@ -15,7 +15,7 @@ export default async function PrivacyPage() {
   const terms = consent("TERMS");
   return (
     <>
-      <h1 className="text-3xl font-extrabold">Privacy</h1>
+      <h1 className="display text-4xl">Privacy</h1>
       <Panel title="Marketing messages" intro="Messages about your account and orders are always sent.">
         <ActionForm action={saveConsents} submitLabel="Save choices" className="space-y-3">
           <FormCheckbox name="marketingEmail" label="Offers and new products by email" defaultChecked={consent("MARKETING_EMAIL")?.granted} />

@@ -48,7 +48,7 @@ export default async function QuotePage({ params }: PageProps<"/account/quotes/[
   return (
     <>
       <div className="space-y-3">
-        <h1 className="text-3xl font-extrabold break-words">Quote {quote.number}</h1>
+        <h1 className="display text-4xl break-words">Quote {quote.number}</h1>
         <p className="flex flex-wrap items-center gap-3"><Badge tone={tone}>{label}</Badge> <span className="text-muted">Asked on {formatDateTime(quote.createdAt)}</span></p>
         <p>{meaning}</p>
         {order && <p><TextLink href={orderPath(order.id)}>Order {order.number}</TextLink></p>}

@@ -12,7 +12,7 @@ export function Price({ price, from = false, large = false, card = false }: Pric
   return (
     <div>
       <p className={`flex flex-wrap items-baseline gap-x-2 ${card ? "justify-center" : ""}`}>
-        <span className={`font-extrabold ${large ? "text-3xl" : card ? "text-xl sm:text-2xl" : "text-lg"} ${saved > 0 ? "text-danger" : ""}`}>{from && <span className="text-sm font-semibold text-ink">From </span>}{formatPaise(pricePaise)}</span>
+        <span className={`font-extrabold ${large ? "text-3xl" : card ? "text-xl sm:text-2xl" : "text-lg"} ${saved > 0 ? "text-gold" : ""}`}>{from && <span className="text-sm font-semibold text-ink">From </span>}{formatPaise(pricePaise)}</span>
         {taxIncluded && mrpPaise > pricePaise && <span className="text-sm text-muted">MRP <s>{formatPaise(mrpPaise)}</s></span>}
         {!taxIncluded && beforeDiscountPaise > pricePaise && <span className="text-sm text-muted">Usually <s>{formatPaise(beforeDiscountPaise)}</s></span>}
         {saved > 0 && !card && <span className="text-sm font-semibold text-success">{large ? `You save ${formatPaise(mrpPaise - pricePaise)} (${saved}%)` : `${saved}% off`}</span>}

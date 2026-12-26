@@ -34,4 +34,6 @@ const answer = async <T>(request: Promise<{ data?: T; response: Response }>): Pr
 
 export const loadPublicLayout = shared(() => answer(publicApi.GET("/v1/store/content/layout")));
 export const loadCategories = shared(async () => (await answer(publicApi.GET("/v1/store/categories"))).data);
+/** Every brand with products on sale. */
+export const loadBrands = shared(async () => (await answer(publicApi.GET("/v1/store/product-filters"))).brands);
 export const loadSitemap = shared(async () => (await answer(publicApi.GET("/v1/store/sitemap"))).data);

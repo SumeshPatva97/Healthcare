@@ -24,7 +24,7 @@ const RATINGS = [
 export function ReviewForm({ slug, suggestedName, review }: ReviewFormProps) {
   const status = review && STATUS[review.status];
   return (
-    <section aria-labelledby="your-review" className="max-w-2xl space-y-5 rounded-2xl border border-line bg-surface p-5 sm:p-7">
+    <section aria-labelledby="your-review" className="max-w-2xl space-y-5 card p-5 sm:p-7">
       <h3 id="your-review" className="text-xl font-bold">{review ? "Your review" : "Write a review"}</h3>
       {status && <p><Badge tone={status.tone}>{status.label}</Badge> <span className="text-muted">{status.meaning}</span></p>}
       <ActionForm action={sendReview.bind(null, slug)} submitLabel={review ? "Send changed review" : "Send review"}>
